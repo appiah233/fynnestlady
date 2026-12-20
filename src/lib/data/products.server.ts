@@ -53,6 +53,23 @@ const globalForCatalogue = globalThis as unknown as {
 };
 
 const CATALOGUE_CACHE_TTL_MS = 60_000;
+const FALLBACK_CACHE_TTL_MS = 30_000;
+const SUPABASE_TIMEOUT_MS = 4_000;
+
+async function loadFallbackProducts(): Promise<Product[]> {
+  try {
+    const managed = await listManagedProducts();
+    if (managed.length > 0) {
+      return managed;
+    }
+  } catch (fallbackError) {
+    console.error(
+      "[catalogue] Managed fallback store failed; serving verified catalogue:",
+      fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
+    );
+  }
+  return structuredClone(VERIFIED_PRODUCTS);
+}
 
 function mapSupabaseRowToProduct(row: SupabaseProductRow): Product {
   const variants: ProductVariant[] = (row.product_variants ?? []).map((v) => ({
@@ -103,7 +120,7 @@ export function invalidateCatalogueCache(): void {
  */
 export async function fetchAllProducts(): Promise<Product[]> {
   if (!isSupabaseConfigured()) {
-    return listManagedProducts();
+    return loadFallbackProducts();
   }
 
   const now = Date.now();
@@ -128,10 +145,22 @@ export async function fetchAllProducts(): Promise<Product[]> {
         )
         .eq("status", "active")
         .order("created_at", { ascending: true })
-        .abortSignal(AbortSignal.timeout(2500));
+        .abortSignal(AbortSignal.timeout(SUPABASE_TIMEOUT_MS));
 
       if (error) throw error;
       const result = ((data ?? []) as SupabaseProductRow[]).map(mapSupabaseRowToProduct);
+
+      if (result.length === 0) {
+        console.warn(
+          "[catalogue] Supabase returned 0 active products; serving fallback catalogue."
+        );
+        const fallback = await loadFallbackProducts();
+        globalForCatalogue.__fynnestladyCatalogueCache = {
+          products: fallback,
+          expiresAt: Date.now() + FALLBACK_CACHE_TTL_MS,
+        };
+        return fallback;
+      }
 
       globalForCatalogue.__fynnestladyCatalogueCache = {
         products: result,
@@ -139,11 +168,16 @@ export async function fetchAllProducts(): Promise<Product[]> {
       };
       return result;
     } catch (error) {
-      globalForCatalogue.__fynnestladyCatalogueCache = undefined;
-      if (process.env.NODE_ENV !== "production") {
-        return listManagedProducts();
-      }
-      throw error;
+      console.error(
+        "[catalogue] Supabase product fetch failed; serving fallback catalogue:",
+        error instanceof Error ? error.message : String(error)
+      );
+      const fallback = await loadFallbackProducts();
+      globalForCatalogue.__fynnestladyCatalogueCache = {
+        products: fallback,
+        expiresAt: Date.now() + FALLBACK_CACHE_TTL_MS,
+      };
+      return fallback;
     }
   })();
 
