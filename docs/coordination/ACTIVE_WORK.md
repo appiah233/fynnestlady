@@ -168,3 +168,16 @@ Files expected: next.config.ts, package manifests, tests/security, tests/e2e, an
 Dependencies: Independent security review, protected dev integration, and separate release review.
 Conflicts checked: Open storefront PR #67 does not modify the framework config, dependency manifests, or security tests.
 Status: Implemented on a feature branch for draft review only.
+
+## 2026-12-20 — Dexta — Issue #72 / PR #73 dev merge race
+
+Branch: fix/72-bot-merge-unstable-race
+Role: Implementation verification
+Objective: Let the existing trusted dev controller proceed when GitHub's aggregate state is unstable but all explicit gates pass.
+Business outcome: Restore protected development merging without weakening release safeguards, per the Building Memo.
+Scope: Merge eligibility, regression tests, and correcting the PR base from main to dev.
+Non-goals: Live merge, branch-protection edits, review or evidence waivers, deployment, and changes to workflows or credentials.
+Files expected: scripts/bot-core.mjs, tests/bot-core.test.mjs, coordination records.
+Dependencies: ADR-011, ADR-014, independent exact-head approval and branch protection. The current controller loads from trusted dev.
+Conflicts checked: Existing branch is one commit ahead of dev; changes are isolated to bot controls and tests.
+Status: In progress.
