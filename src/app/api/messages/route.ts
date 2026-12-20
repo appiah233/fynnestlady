@@ -4,6 +4,7 @@ import {
   createCustomerMessage,
   StoreValidationError,
 } from "@/lib/data/store.server";
+import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -15,7 +16,32 @@ export async function POST(request: Request) {
         error: "Invalid JSON payload.",
         fieldErrors: { _form: "Invalid JSON payload." },
       },
-      { status: 400 }
+      { status: 400 },
+    );
+  }
+
+  const rawBody =
+    body && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {};
+  const clientIp =
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    null;
+
+  const turnstileCheck = await verifyTurnstileToken({
+    token: rawBody["cf-turnstile-response"],
+    expectedAction: "contact",
+    clientIp,
+  });
+
+  if (!turnstileCheck.ok) {
+    return NextResponse.json(
+      {
+        error:
+          "Bot verification failed. Please complete the security check and try again.",
+      },
+      { status: 403 },
     );
   }
 
@@ -23,7 +49,7 @@ export async function POST(request: Request) {
   if (!validation.ok) {
     return NextResponse.json(
       { error: validation.error, fieldErrors: validation.fieldErrors },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -34,12 +60,12 @@ export async function POST(request: Request) {
     if (error instanceof StoreValidationError) {
       return NextResponse.json(
         { error: error.message, fieldErrors: error.fieldErrors },
-        { status: 400 }
+        { status: 400 },
       );
     }
     return NextResponse.json(
       { error: "Unable to save message at this time." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

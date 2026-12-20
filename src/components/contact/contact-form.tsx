@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Send } from "lucide-react";
 import { Alert } from "@/components/ui/status";
+import { TurnstileWidget } from "@/components/security/turnstile-widget";
 
 export type MessageTopic =
   | "product-inquiry"
@@ -95,6 +96,8 @@ export function ContactForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submittedRef, setSubmittedRef] = useState<{
     id?: string;
     customerName: string;
@@ -177,6 +180,7 @@ export function ContactForm({
           productSlug: values.productSlug || undefined,
           subject: values.subject.trim(),
           message: values.message.trim(),
+          "cf-turnstile-response": turnstileToken ?? undefined,
         }),
       });
 
@@ -215,6 +219,7 @@ export function ContactForm({
       );
     } finally {
       setSubmitting(false);
+      setTurnstileResetKey((k) => k + 1);
     }
   };
 
@@ -463,6 +468,12 @@ export function ContactForm({
           </p>
         )}
       </div>
+
+      <TurnstileWidget
+        action="contact"
+        resetKey={turnstileResetKey}
+        onToken={setTurnstileToken}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
         <p className="m-0 text-caption text-ink-muted">

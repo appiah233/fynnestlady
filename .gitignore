@@ -33,3 +33,8 @@ gha-creds-*.json
 .fynnestlady-data/
 public/images/products/uploads/
 .playwright-mcp/
+.agents/
+skills-lock.json
+/dist/
+.vinext/
+.cloudflare/
