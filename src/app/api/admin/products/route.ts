@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin.server";
+import { requireLocalCatalogueFixtureWrite } from "@/lib/data/catalogue-write-guard.server";
 import { invalidateCatalogueCache } from "@/lib/data/products.server";
 import {
   createManagedProduct,
@@ -8,7 +9,7 @@ import {
   StoreValidationError,
 } from "@/lib/data/store.server";
 
-async function requireAdmin() {
+async function requireAdmin(write = false) {
   const session = await getAdminSession();
   if (!session.authorized) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
@@ -22,7 +23,7 @@ async function requireAdmin() {
       { status }
     );
   }
-  return null;
+  return write ? requireLocalCatalogueFixtureWrite(session) : null;
 }
 
 function safeRevalidate(paths: string[]) {
@@ -44,8 +45,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const blocked = await requireAdmin(true);
+  if (blocked) return blocked;
 
   let body: unknown;
   try {

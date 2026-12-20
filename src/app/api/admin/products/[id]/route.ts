@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin.server";
+import { requireLocalCatalogueFixtureWrite } from "@/lib/data/catalogue-write-guard.server";
 import { invalidateCatalogueCache } from "@/lib/data/products.server";
 import {
   deleteManagedProduct,
@@ -13,7 +14,7 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-async function requireAdmin() {
+async function guardProductWrite() {
   const session = await getAdminSession();
   if (!session.authorized) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
@@ -27,7 +28,7 @@ async function requireAdmin() {
       { status }
     );
   }
-  return null;
+  return requireLocalCatalogueFixtureWrite(session);
 }
 
 function safeRevalidate(paths: string[]) {
@@ -41,8 +42,8 @@ function safeRevalidate(paths: string[]) {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const blocked = await guardProductWrite();
+  if (blocked) return blocked;
 
   const { id } = await context.params;
 
@@ -89,8 +90,8 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const blocked = await guardProductWrite();
+  if (blocked) return blocked;
 
   const { id } = await context.params;
   const previous = await getManagedProductById(id);
