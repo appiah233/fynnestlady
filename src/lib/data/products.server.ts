@@ -9,6 +9,7 @@ import {
   type ProductVariant,
   type SkinType,
 } from "@/lib/data/products";
+import { listManagedProducts } from "@/lib/data/store.server";
 
 type SupabaseVariantRow = {
   id: string;
@@ -86,10 +87,15 @@ function mapSupabaseRowToProduct(row: SupabaseProductRow): Product {
     howToUse: row.how_to_use ?? [],
     warnings: row.warnings || "For external use only.",
     delivery:
-      row.delivery || "Available for nationwide delivery across Ghana.",
+      row.delivery || "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants,
     fixture: row.is_fixture ?? false,
   };
+}
+
+/** Clears the in-process server catalogue cache (called after admin mutations). */
+export function invalidateCatalogueCache(): void {
+  globalForCatalogue.__fynnestladyCatalogueCache = undefined;
 }
 
 /**
@@ -97,7 +103,7 @@ function mapSupabaseRowToProduct(row: SupabaseProductRow): Product {
  */
 export async function fetchAllProducts(): Promise<Product[]> {
   if (!isSupabaseConfigured()) {
-    return VERIFIED_PRODUCTS;
+    return listManagedProducts();
   }
 
   const now = Date.now();
@@ -134,6 +140,9 @@ export async function fetchAllProducts(): Promise<Product[]> {
       return result;
     } catch (error) {
       globalForCatalogue.__fynnestladyCatalogueCache = undefined;
+      if (process.env.NODE_ENV !== "production") {
+        return listManagedProducts();
+      }
       throw error;
     }
   })();

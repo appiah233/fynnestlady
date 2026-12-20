@@ -95,7 +95,7 @@ export const VERIFIED_PRODUCTS: Product[] = [
     ],
     warnings:
       "For external use only. Avoid direct contact with eyes. Perform a patch test before first use and use daily sun protection.",
-    delivery: "Available for nationwide delivery across Ghana.",
+    delivery: "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants: [
       {
         id: "var-eden-bliss-500ml",
@@ -136,7 +136,7 @@ export const VERIFIED_PRODUCTS: Product[] = [
     ],
     warnings:
       "For external use only. Patch test before first use. Discontinue use if irritation occurs.",
-    delivery: "Available for nationwide delivery across Ghana.",
+    delivery: "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants: [
       {
         id: "var-blosom-milk-50ml",
@@ -184,7 +184,7 @@ export const VERIFIED_PRODUCTS: Product[] = [
     ],
     warnings:
       "For external use only. Do not use on broken or irritated skin.",
-    delivery: "Available for nationwide delivery across Ghana.",
+    delivery: "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants: [
       {
         id: "var-glitzer-scrub-200ml",
@@ -224,7 +224,7 @@ export const VERIFIED_PRODUCTS: Product[] = [
     ],
     warnings:
       "For external use only. Avoid contact with eyes. Store in a cool, dry place.",
-    delivery: "Available for nationwide delivery across Ghana.",
+    delivery: "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants: [
       {
         id: "var-nova-gold-50g",
@@ -264,7 +264,7 @@ export const VERIFIED_PRODUCTS: Product[] = [
     ],
     warnings:
       "For external use only. Avoid direct contact with eyes.",
-    delivery: "Available for nationwide delivery across Ghana.",
+    delivery: "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants: [
       {
         id: "var-revive-toner-100ml",
@@ -304,7 +304,7 @@ export const VERIFIED_PRODUCTS: Product[] = [
     ],
     warnings:
       "For external use only. Keep in a cool, dry place. Avoid direct sunlight.",
-    delivery: "Available for nationwide delivery across Ghana.",
+    delivery: "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants: [
       {
         id: "var-fruity-pebbles-250g",
