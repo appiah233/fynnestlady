@@ -145,13 +145,13 @@ Risks: PR #57 remains draft until the exceptional merge-commit path is reviewed.
 Next owner: Eric Appiah Owusu after fresh CI.
 Next action: Review fresh checks, then use the merge-commit method on PR #57 before returning to release PR #55.
 
-## 2026-12-20 — Sign-in-first checkout boundary
+## 2026-12-20 — Fynnest Lady storefront hardening
 
-Task ID: #70
-Branch: feature/70-checkout-session
-Completed: Recorded the owner-approved checkout policy. The read-only session endpoint uses only Clerk server session identity. Guests receive 401 when configured, unavailable auth fails closed, and signed-in customers get a readiness status without any user/session identifiers. All responses are private/no-store. Payments remain disabled.
-Evidence: Clean install, lint, TypeScript, production build, and git diff hygiene passed; Node suite 23 passed, 1 database test skipped. Unit tests covered guest, incomplete and authenticated identities and configuration/provider failure. A local production-style build verified /shop and /cart remain public, unavailable auth returns 503/no-store, and POST is refused with 405. No live identity or payment credentials used.
-Risks: Signed-in behavior is unit-verified only. No checkout UI or account return journey is activated. Future order creation must validate session and ownership again at mutation time and use server-authoritative prices. Do not use readiness as payment authorization.
-Rollback: Revert the new read-only route and helper; no data or schema changes.
-Next owner: Cart/UI owner and independent security reviewer.
-Next action: Wire sign-in and return-to-checkout after the integration cart stabilizes (PR #67). Verify with an isolated Clerk test identity, authoritative catalogue and approved delivery/tax behavior before introducing hosted Paystack test checkout, idempotent verified payments, and ownership testing. PR #69 also appends to the coordination ledger; preserve both entries if reconciliation is required.
+Task ID: #68
+Branch: security/68-storefront-hardening
+Completed: Updated the Next.js 15 runtime and matching lint config to 15.5.31. Added anti-framing, no-sniff, referrer and permissions headers, plus a CSP limited to framing, object embedding and base URLs. Removed the framework response banner. The change follows the Building Memo; no new runtime service is required.
+Evidence: A clean lockfile install, lint, TypeScript and production build passed locally. Node tests: 21 passed, one disposable database test skipped because no test database was configured. The HTTP response test passed on the production build for /, /shop, /cart and /sign-in. The eight visual/keyboard tests could not start local Chromium; repeat on CI. No credentials or live data used.
+Risks: Intentional anti-framing also disallows iframe-based external previews. Use a direct preview tab. This is not a full script policy, a firewall change, or proof of signed-in Clerk behavior.
+Rollback: Revert the header change if it breaks a verified flow while retaining the patched runtime where possible. No data or schema rollback is needed.
+Next owner: Independent security reviewer and normal protected CI before merge.
+Next action: Verify direct preview navigation and Clerk sign-in with a test account. Keep real checkout disabled until the cart/checkout policy is approved and non-production payment replay, amount/reference/currency checks, customer order isolation, and atomic order finalization pass. See ADR-009 and the commerce invariants.

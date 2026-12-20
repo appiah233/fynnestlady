@@ -155,15 +155,16 @@ Dependencies: PR #47, existing production hold and owner review, required checks
 Conflicts checked: PR #50 merged into dev at 3ccbdbb; this branch starts from that commit. Existing CodeRabbit threads 4402007897 and 4402007924 track these findings.
 Status: Implementation in progress.
 
-## 2026-12-20 — Sign-in-first checkout boundary
+## 2026-12-20 — Fynnest Lady storefront hardening
 
-Task ID: Issue #70
-Branch: feature/70-checkout-session
+Task ID: Issue #68
+Branch: security/68-storefront-hardening
 Role: Implementation
-Objective: Enforce the owner-approved sign-in-first checkout policy at the server boundary.
-Business outcome: Keep guests free to browse and build a cart while requiring a verified customer session to progress into checkout, consistent with the Building Memo.
-Scope: Read-only session gate, regression tests, and coordination notes.
-Non-goals: Cart UI changes (PR #67 owns the cart), order writes, payment initialization, production.
-Dependencies: Clerk middleware and an isolated test identity for end-to-end validation; authoritatively priced cart and approved delivery/tax terms before taking payments.
-Conflicts checked: No new paths overlap PR #67 or the browser baseline PR #69.
-Status: Implemented for draft review only.
+Objective: Apply a maintainable browser security baseline to the currently deployed product surface.
+Business outcome: Reduce browser-side risk without changing browsing or purchase intent flows, following the Building Memo.
+Scope: Next.js 15 patch, response headers, and regression assertions.
+Non-goals: Payment enablement, schema or storefront UI changes, provider configuration, deployment.
+Files expected: next.config.ts, package manifests, tests/security, tests/e2e, and coordination records.
+Dependencies: Independent security review, protected dev integration, and separate release review.
+Conflicts checked: Open storefront PR #67 does not modify the framework config, dependency manifests, or security tests.
+Status: Implemented on a feature branch for draft review only.
