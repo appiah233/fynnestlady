@@ -154,3 +154,17 @@ Files expected: .github/workflows/production-gate.yml, scripts/bot.mjs, coordina
 Dependencies: PR #47, existing production hold and owner review, required checks on follow-up PR.
 Conflicts checked: PR #50 merged into dev at 3ccbdbb; this branch starts from that commit. Existing CodeRabbit threads 4402007897 and 4402007924 track these findings.
 Status: Implementation in progress.
+
+## 2026-12-20 — Fynnest Lady storefront hardening
+
+Task ID: Issue #68
+Branch: security/68-storefront-hardening
+Role: Implementation
+Objective: Apply a maintainable browser security baseline to the currently deployed product surface.
+Business outcome: Reduce browser-side risk without changing browsing or purchase intent flows, following the Building Memo.
+Scope: Next.js 15 patch, response headers, and regression assertions.
+Non-goals: Payment enablement, schema or storefront UI changes, provider configuration, deployment.
+Files expected: next.config.ts, package manifests, tests/security, tests/e2e, and coordination records.
+Dependencies: Independent security review, protected dev integration, and separate release review.
+Conflicts checked: Open storefront PR #67 does not modify the framework config, dependency manifests, or security tests.
+Status: Implemented on a feature branch for draft review only.

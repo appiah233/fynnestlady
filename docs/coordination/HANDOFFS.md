@@ -144,3 +144,14 @@ Tests: No local test suite run.
 Risks: PR #57 remains draft until the exceptional merge-commit path is reviewed.
 Next owner: Eric Appiah Owusu after fresh CI.
 Next action: Review fresh checks, then use the merge-commit method on PR #57 before returning to release PR #55.
+
+## 2026-12-20 — Fynnest Lady storefront hardening
+
+Task ID: #68
+Branch: security/68-storefront-hardening
+Completed: Updated the Next.js 15 runtime and matching lint config to 15.5.31. Added anti-framing, no-sniff, referrer and permissions headers, plus a CSP limited to framing, object embedding and base URLs. Removed the framework response banner. The change follows the Building Memo; no new runtime service is required.
+Evidence: A clean lockfile install, lint, TypeScript and production build passed locally. Node tests: 21 passed, one disposable database test skipped because no test database was configured. The HTTP response test passed on the production build for /, /shop, /cart and /sign-in. The eight visual/keyboard tests could not start local Chromium; repeat on CI. No credentials or live data used.
+Risks: Intentional anti-framing also disallows iframe-based external previews. Use a direct preview tab. This is not a full script policy, a firewall change, or proof of signed-in Clerk behavior.
+Rollback: Revert the header change if it breaks a verified flow while retaining the patched runtime where possible. No data or schema rollback is needed.
+Next owner: Independent security reviewer and normal protected CI before merge.
+Next action: Verify direct preview navigation and Clerk sign-in with a test account. Keep real checkout disabled until the cart/checkout policy is approved and non-production payment replay, amount/reference/currency checks, customer order isolation, and atomic order finalization pass. See ADR-009 and the commerce invariants.
