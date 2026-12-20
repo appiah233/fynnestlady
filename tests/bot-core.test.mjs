@@ -33,6 +33,7 @@ function mergeInput() {
       head: { sha: HEAD },
       draft: false,
       state: 'open',
+      mergeable: true,
       mergeable_state: 'clean',
       issue: 42,
     },
@@ -143,18 +144,6 @@ test('merge controller fails closed for main, failed checks, missing evidence, a
   unmergeable.pr.mergeable_state = 'dirty';
   assert.equal(canMergeDev(unmergeable).ok, false);
 
-  for (const blockedState of ['behind', 'blocked', 'unknown']) {
-    const blocked = mergeInput();
-    blocked.pr.mergeable_state = blockedState;
-    assert.equal(canMergeDev(blocked).ok, false, `mergeable_state=${blockedState} must block`);
-  }
-
-  // Non-required check (such as Bot merge dev's own in-progress merge job) causes
-  // GitHub to report mergeable_state='unstable' even when all required gates pass.
-  const unstableSelfCheck = mergeInput();
-  unstableSelfCheck.pr.mergeable_state = 'unstable';
-  assert.equal(canMergeDev(unstableSelfCheck).ok, true);
-
   const missing = mergeInput();
   missing.evidence = null;
   assert.equal(canMergeDev(missing).ok, false);
@@ -162,6 +151,52 @@ test('merge controller fails closed for main, failed checks, missing evidence, a
   const disabled = mergeInput();
   disabled.killSwitch = true;
   assert.equal(canMergeDev(disabled).ok, false);
+});
+
+test('dev merge ignores the advisory unstable state only if every explicit gate passes', () => {
+  function unstable() {
+    const input = mergeInput();
+    input.pr.mergeable_state = 'unstable';
+    return input;
+  }
+  for (const status of ['in_progress', 'failure']) {
+    const input = unstable();
+    input.checks.merge = status;
+    assert.deepEqual(canMergeDev(input), { ok: true, reasons: [] });
+  }
+
+  for (const check of REQUIRED_CHECKS) {
+    for (const status of [undefined, 'in_progress', 'failure']) {
+      const input = unstable();
+      input.checks[check] = status;
+      assert.ok(canMergeDev(input).reasons.includes(`${check} is not successful`));
+    }
+  }
+  for (const value of [false, null, undefined]) {
+    const input = unstable();
+    input.pr.mergeable = value;
+    assert.equal(canMergeDev(input).ok, false);
+  }
+  for (const state of ['behind', 'blocked', 'dirty', 'unknown', undefined]) {
+    const input = unstable();
+    input.pr.mergeable_state = state;
+    assert.equal(canMergeDev(input).ok, false);
+  }
+
+  const blockedCases = [
+    (input) => { input.pr.base.ref = 'main'; },
+    (input) => { input.pr.draft = true; },
+    (input) => { input.pr.state = undefined; },
+    (input) => { input.pr.head.sha = 'b'.repeat(40); },
+    (input) => { input.pr.requested_reviewers = [{ login: 'reviewer' }]; },
+    (input) => { input.pr.reviews = [{ state: 'CHANGES_REQUESTED' }]; },
+    (input) => { input.killSwitch = true; },
+  ];
+  for (const block of blockedCases) {
+    const input = unstable();
+    block(input);
+    assert.equal(canMergeDev(input).ok, false);
+  }
 });
 
 test('retry controller caps attempts and rejects a repeated unsuccessful fix', () => {

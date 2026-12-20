@@ -195,7 +195,7 @@ export function canMergeDev({ pr, checks = {}, evidence, requiredReviews: review
   const reasons = [];
   if (killSwitch) reasons.push('Kill switch enabled');
   if (pr?.base?.ref !== 'dev') reasons.push('Only dev PRs can auto-merge');
-  if (!pr?.number || pr?.draft || pr?.state === 'closed') reasons.push('PR must be open and ready');
+  if (!pr?.number || pr?.draft || pr?.state !== 'open') reasons.push('PR must be open and ready');
   if (pr?.head?.sha !== evidence?.headSha) reasons.push('Evidence does not match PR head');
   const checked = validateEvidence(evidence, reviews);
   reasons.push(...checked.reasons);
@@ -204,12 +204,13 @@ export function canMergeDev({ pr, checks = {}, evidence, requiredReviews: review
   if (Array.isArray(pr?.reviews) && pr.reviews.some(r => r?.state === 'CHANGES_REQUESTED')) {
     reasons.push('Changes requested in review');
   }
-  // GitHub reports "unstable" when a non-required check (including Bot merge dev's
-  // own in-progress merge job on pull_request_review) is pending or failing, even
-  // though all required branch-protection checks and reviews have passed.
-  const allowedMergeStates = new Set(['clean', 'unstable']);
-  if (pr?.mergeable_state && !allowedMergeStates.has(pr.mergeable_state)) {
-    reasons.push(`PR merge state is ${pr.mergeable_state}`);
+  // The aggregate can be unstable while the merge job itself is in progress.
+  // That signal is not a substitute for exact-head evidence, explicit checks,
+  // review requirements, or GitHub's protected merge operation.
+  if (pr?.mergeable !== true) reasons.push('GitHub has not established mergeability');
+  const mergeState = pr?.mergeable_state;
+  if (mergeState !== 'clean' && mergeState !== 'unstable') {
+    reasons.push(`PR merge state is ${mergeState || 'unknown'}`);
   }
   return { ok: reasons.length === 0, reasons };
 }

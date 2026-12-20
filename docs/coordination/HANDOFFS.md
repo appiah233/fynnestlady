@@ -155,3 +155,9 @@ Risks: Intentional anti-framing also disallows iframe-based external previews. U
 Rollback: Revert the header change if it breaks a verified flow while retaining the patched runtime where possible. No data or schema rollback is needed.
 Next owner: Independent security reviewer and normal protected CI before merge.
 Next action: Verify direct preview navigation and Clerk sign-in with a test account. Keep real checkout disabled until the cart/checkout policy is approved and non-production payment replay, amount/reference/currency checks, customer order isolation, and atomic order finalization pass. See ADR-009 and the commerce invariants.
+
+## 2026-12-20 — Dexta — Issue #72 / PR #73
+
+GitHub's aggregate unstable state can reflect the merge job's own pending check. The dev eligibility predicate now permits that advisory state only with confirmed mergeability, open/ready dev PR, passing named checks, current evidence, and no review blockers or kill switch. The CLI still requires its final-review check and independent exact-head human approval, passes the reviewed head SHA to GitHub, and does not bypass branch protection. Unknown, blocked, behind, and conflicting states still stop.
+Evidence: npm test passed 22 tests, including the unstable-state regression and rejection matrix. The disposable PostgreSQL test skipped because no test database URL was configured; no data changes. git diff --check passed.
+Risk/rollback: if GitHub declines an attempted protected merge, retain the block and inspect the exact reason; never override protection. Revert the issue #72 squash on dev if necessary. The running workflow uses trusted dev, so the behavior will not change until the protected PR lands. Next: independent exact-head review and CI, no production promotion.
