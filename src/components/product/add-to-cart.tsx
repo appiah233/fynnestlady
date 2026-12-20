@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -25,6 +25,21 @@ export function AddToCart({ product }: { product: Product }) {
   );
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  const ctaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyBar(!entry.isIntersecting);
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const selectedVariant =
     product.variants.find((v) => v.id === selectedVariantId) ??
@@ -211,7 +226,7 @@ export function AddToCart({ product }: { product: Product }) {
       </div>
 
       {/* Oraimo-Style Dual Pill CTA Buttons */}
-      <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+      <div ref={ctaRef} className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
         <button
           type="button"
           onClick={handleAdd}
@@ -288,8 +303,16 @@ export function AddToCart({ product }: { product: Product }) {
         </Link>
       </div>
 
-      {/* Oraimo-Style Sticky Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eeeeee] bg-white/95 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-md">
+      {/* Oraimo-Style Sticky Bottom Action Bar (appears when main CTAs scroll out of view) */}
+      <div
+        aria-hidden={!showStickyBar}
+        className={[
+          "fixed inset-x-0 bottom-0 z-30 border-t border-[#eeeeee] bg-white/95 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-md transition-transform duration-200",
+          showStickyBar
+            ? "translate-y-0"
+            : "pointer-events-none translate-y-full",
+        ].join(" ")}
+      >
         <div className="container-page flex items-center justify-between gap-4">
           <div className="hidden min-w-0 items-center gap-3 md:flex">
             <span className="truncate text-[14px] font-medium text-[#111111]">
