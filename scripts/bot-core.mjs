@@ -204,7 +204,13 @@ export function canMergeDev({ pr, checks = {}, evidence, requiredReviews: review
   if (Array.isArray(pr?.reviews) && pr.reviews.some(r => r?.state === 'CHANGES_REQUESTED')) {
     reasons.push('Changes requested in review');
   }
-  if (pr?.mergeable_state && pr.mergeable_state !== 'clean') reasons.push(`PR merge state is ${pr.mergeable_state}`);
+  // GitHub reports "unstable" when a non-required check (including Bot merge dev's
+  // own in-progress merge job on pull_request_review) is pending or failing, even
+  // though all required branch-protection checks and reviews have passed.
+  const allowedMergeStates = new Set(['clean', 'unstable']);
+  if (pr?.mergeable_state && !allowedMergeStates.has(pr.mergeable_state)) {
+    reasons.push(`PR merge state is ${pr.mergeable_state}`);
+  }
   return { ok: reasons.length === 0, reasons };
 }
 

@@ -143,6 +143,18 @@ test('merge controller fails closed for main, failed checks, missing evidence, a
   unmergeable.pr.mergeable_state = 'dirty';
   assert.equal(canMergeDev(unmergeable).ok, false);
 
+  for (const blockedState of ['behind', 'blocked', 'unknown']) {
+    const blocked = mergeInput();
+    blocked.pr.mergeable_state = blockedState;
+    assert.equal(canMergeDev(blocked).ok, false, `mergeable_state=${blockedState} must block`);
+  }
+
+  // Non-required check (such as Bot merge dev's own in-progress merge job) causes
+  // GitHub to report mergeable_state='unstable' even when all required gates pass.
+  const unstableSelfCheck = mergeInput();
+  unstableSelfCheck.pr.mergeable_state = 'unstable';
+  assert.equal(canMergeDev(unstableSelfCheck).ok, true);
+
   const missing = mergeInput();
   missing.evidence = null;
   assert.equal(canMergeDev(missing).ok, false);
