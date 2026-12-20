@@ -182,6 +182,20 @@ Dependencies: ADR-011, ADR-014, independent exact-head approval and branch prote
 Conflicts checked: Existing branch is one commit ahead of dev; changes are isolated to bot controls and tests.
 Status: In progress.
 
+## 2026-12-20 — Dexta rollback guard
+
+Task ID: Issue #25
+Branch: fix/25-verify-active-production-deployment
+Role: Implementation
+Objective: Guard automatic rollback by deployment identity rather than commit age.
+Business outcome: Restore failed releases without moving traffic away from another deployment, in line with the Building Memo.
+Scope: Rollback controller, workflow serialization, safety tests, and runbook.
+Non-goals: Enable production, provision credentials or change existing release gates, run a live rollback, change the database, or modify storefront behavior.
+Files expected: scripts/bot.mjs, scripts/rollback-core.mjs, .github/workflows/bot-rollback.yml, tests/rollback-core.test.mjs, runbook and coordination records.
+Dependencies: Current dev, Vercel alias metadata, independently reviewed GitHub PR.
+Conflicts checked: Isolated branch; no storefront, bot merge-gate, or release PR edits.
+Status: In progress.
+
 ## 2026-12-20 — Dexta — #65 catalogue mutation safety
 
 Task ID: #65 catalogue mutation safety

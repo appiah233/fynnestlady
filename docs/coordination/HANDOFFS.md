@@ -162,6 +162,17 @@ GitHub's aggregate unstable state can reflect the merge job's own pending check.
 Evidence: npm test passed 22 tests, including the unstable-state regression and rejection matrix. The disposable PostgreSQL test skipped because no test database URL was configured; no data changes. git diff --check passed.
 Risk/rollback: if GitHub declines an attempted protected merge, retain the block and inspect the exact reason; never override protection. Revert the issue #72 squash on dev if necessary. The running workflow uses trusted dev, so the behavior will not change until the protected PR lands. Next: independent exact-head review and CI, no production promotion.
 
+## 2026-12-20 — Dexta rollback guard
+
+Task ID: Issue #25
+Branch: fix/25-verify-active-production-deployment
+Completed: Removed timestamp-based rollback selection. Inspect failed GitHub deployment/status and current Vercel alias. Automatic failed smoke reports an incident without receiving Vercel credentials; guarded manual dispatch on main uses the production environment and requires an explicitly history-verified prior ID and Vercel rollback eligibility.
+Evidence: 42 Node tests passed, one disposable database test skipped without a database URL; lint, typecheck, bot syntax, foundation validation, and diff hygiene passed. Issue #25 remains open.
+Risks: Vercel rollback has no documented atomic alias precondition; the final read cannot rule out an operator or dashboard race. No production secret, setting, or traffic was touched.
+Blockers: Production environment protections and environment-only credential provisioning remain unverified, and a non-production operator drill is still needed. Automatic recovery additionally needs trusted prior-live evidence from an authorized release process.
+Next owner: Independent control-plane reviewer.
+Next action: Review the exact branch against the Building Memo and dev checks. Do not enable production or treat a CI pass as a live recovery drill.
+
 ## 2026-12-20 — Dexta — #65 catalogue mutation safety
 
 Task ID: #65 catalogue mutation safety
