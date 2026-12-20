@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 
 export function Footer() {
@@ -32,18 +33,20 @@ export function Footer() {
             Ghana &amp; worldwide
           </p>
 
-          <div className="mx-auto mt-7 flex max-w-[460px] items-stretch gap-1.5 overflow-hidden rounded-full border border-white/15 bg-white/95 p-1.5 shadow-lg backdrop-blur-md">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <Link
               href="/contact"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[#111111] px-5 text-[13px] font-medium !text-white no-underline transition-all duration-200 hover:bg-[#7c184a] hover:!text-white"
+              className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-white px-7 text-[14px] font-medium !text-[#111111] no-underline shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#7c184a] hover:!text-white"
             >
-              Send Us a Message
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Send Us a Message</span>
             </Link>
             <Link
               href="/shop"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-white px-5 text-[13px] font-medium !text-[#111111] no-underline transition-all duration-200 hover:bg-[#f3f4f6] hover:!text-[#111111]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-7 text-[14px] font-medium !text-white no-underline backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white/20 hover:!text-white"
             >
-              Shop Skincare
+              <span>Shop Skincare</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>
