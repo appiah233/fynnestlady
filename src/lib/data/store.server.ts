@@ -12,13 +12,6 @@ import {
   type SkinType,
 } from "@/lib/data/products";
 import {
-  isMessageStatus,
-  validateMessageInput,
-  type CreateMessageInput,
-  type CustomerMessage,
-  type MessageStatus,
-} from "@/lib/data/messages";
-import {
   normalizeDiscountCode,
   validateDiscountInput,
   type CreateDiscountInput,
@@ -60,17 +53,14 @@ export interface CreateProductInput {
 
 export type UpdateProductPatch = Partial<CreateProductInput>;
 
-export interface UpdateMessagePatch {
-  status?: MessageStatus;
-  adminNotes?: string;
-}
-
 export type UpdateDiscountPatch = Partial<CreateDiscountInput>;
 
 interface StoreSnapshot {
   version: 1;
   products: Product[];
-  messages: CustomerMessage[];
+  // Preserve any pre-existing local snapshot rows during unrelated writes.
+  // Never surface or migrate them automatically into the hosted inbox.
+  messages?: unknown[];
   discounts: DiscountRule[];
 }
 
@@ -122,45 +112,6 @@ function cloneSnapshot(snapshot: StoreSnapshot): StoreSnapshot {
   return structuredClone(snapshot);
 }
 
-function createSeedMessages(): CustomerMessage[] {
-  const now = Date.now();
-  const twoHoursAgo = new Date(now - 2 * 60 * 60 * 1000).toISOString();
-  const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
-
-  return [
-    {
-      id: "msg-seed-eden-bliss-01",
-      customerName: "Ama Mensah",
-      customerEmail: "ama.mensah@example.com",
-      customerPhone: "+233 24 555 0142",
-      topic: "product-inquiry",
-      subject: "Eden Bliss Deluxe Soap for uneven body tone",
-      message:
-        "Hello Fynnestlady team, I would like to know how often I should use Eden Bliss Deluxe Soap each week if I have sensitive skin, and whether you deliver to Kumasi.",
-      productSlug: "eden-bliss-deluxe-soap",
-      status: "unread",
-      createdAt: twoHoursAgo,
-      updatedAt: twoHoursAgo,
-    },
-    {
-      id: "msg-seed-blosom-milk-02",
-      customerName: "Efua Boateng",
-      customerEmail: "efua.boateng@example.com",
-      customerPhone: "+233 50 555 0198",
-      topic: "skincare-routine",
-      subject: "Pairing Blosom Face Lightening Milk in an evening routine",
-      message:
-        "Hi there! I recently ordered the 100 ml Blosom Face Lightening Milk. Should I apply Revive Essence Toner right before it at night, and do I need a separate moisturiser afterwards?",
-      productSlug: "blosom-face-lightening-milk",
-      status: "read",
-      adminNotes:
-        "Recommended cleansing, applying Revive Essence Toner, then Blosom Face Lightening Milk and daily morning SPF.",
-      createdAt: oneDayAgo,
-      updatedAt: oneDayAgo,
-    },
-  ];
-}
-
 function createSeedDiscounts(): DiscountRule[] {
   const now = new Date().toISOString();
   return [
@@ -184,7 +135,6 @@ function createSeedSnapshot(): StoreSnapshot {
   return {
     version: 1,
     products: structuredClone(VERIFIED_PRODUCTS),
-    messages: createSeedMessages(),
     discounts: createSeedDiscounts(),
   };
 }
@@ -211,11 +161,11 @@ async function loadSnapshot(storePath: string): Promise<StoreSnapshot> {
   try {
     const raw = await readFile(storePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<StoreSnapshot>;
-    if (Array.isArray(parsed.products) && Array.isArray(parsed.messages)) {
+    if (Array.isArray(parsed.products)) {
       const loaded: StoreSnapshot = {
         version: 1,
         products: parsed.products,
-        messages: parsed.messages,
+        ...(Array.isArray(parsed.messages) ? { messages: parsed.messages } : {}),
         discounts: Array.isArray(parsed.discounts)
           ? parsed.discounts
           : createSeedDiscounts(),
@@ -823,124 +773,6 @@ export async function deleteManagedProduct(id: string): Promise<boolean> {
     const index = snapshot.products.findIndex((p) => p.id === id);
     if (index === -1) return false;
     snapshot.products.splice(index, 1);
-    return true;
-  });
-}
-
-// ============================================================================
-// CUSTOMER MESSAGES API
-// ============================================================================
-
-export async function listCustomerMessages(
-  statusFilter?: MessageStatus
-): Promise<CustomerMessage[]> {
-  const snapshot = await loadSnapshot(resolveStorePath());
-  const filtered = statusFilter
-    ? snapshot.messages.filter((m) => m.status === statusFilter)
-    : snapshot.messages;
-
-  return structuredClone(filtered).sort(
-    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
-  );
-}
-
-export async function getCustomerMessageById(
-  id: string
-): Promise<CustomerMessage | undefined> {
-  const snapshot = await loadSnapshot(resolveStorePath());
-  const match = snapshot.messages.find((m) => m.id === id);
-  return match ? structuredClone(match) : undefined;
-}
-
-export async function createCustomerMessage(
-  input: CreateMessageInput
-): Promise<CustomerMessage> {
-  const validation = validateMessageInput(input);
-  if (!validation.ok) {
-    throw new StoreValidationError(validation.error, validation.fieldErrors);
-  }
-
-  return withStoreWrite((snapshot) => {
-    const now = new Date().toISOString();
-    const created: CustomerMessage = {
-      id: `msg-${randomUUID()}`,
-      ...validation.data,
-      status: "unread",
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    snapshot.messages.unshift(created);
-    return structuredClone(created);
-  });
-}
-
-export async function updateCustomerMessage(
-  id: string,
-  patch: unknown
-): Promise<CustomerMessage | null> {
-  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
-    throw new StoreValidationError("Update payload must be a JSON object.", {
-      _form: "Update payload must be a JSON object.",
-    });
-  }
-
-  const raw = patch as Record<string, unknown>;
-  const fieldErrors: Record<string, string> = {};
-
-  if (raw.status !== undefined && !isMessageStatus(raw.status)) {
-    fieldErrors.status =
-      "Status must be 'unread', 'read', 'replied', or 'archived'.";
-  }
-
-  if (raw.adminNotes !== undefined && raw.adminNotes !== null) {
-    if (typeof raw.adminNotes !== "string") {
-      fieldErrors.adminNotes = "Admin notes must be a string.";
-    } else if (raw.adminNotes.trim().length > 2000) {
-      fieldErrors.adminNotes = "Admin notes must be 2000 characters or fewer.";
-    }
-  }
-
-  const errorKeys = Object.keys(fieldErrors);
-  if (errorKeys.length > 0) {
-    throw new StoreValidationError(fieldErrors[errorKeys[0]], fieldErrors);
-  }
-
-  return withStoreWrite((snapshot) => {
-    const index = snapshot.messages.findIndex((m) => m.id === id);
-    if (index === -1) return null;
-
-    const current = snapshot.messages[index];
-    const nextAdminNotes =
-      raw.adminNotes === undefined
-        ? current.adminNotes
-        : typeof raw.adminNotes === "string" && raw.adminNotes.trim()
-          ? raw.adminNotes.trim()
-          : undefined;
-
-    const updated: CustomerMessage = {
-      ...current,
-      ...(raw.status !== undefined ? { status: raw.status as MessageStatus } : {}),
-      ...(nextAdminNotes !== undefined
-        ? { adminNotes: nextAdminNotes }
-        : { adminNotes: undefined }),
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (updated.adminNotes === undefined) {
-      delete updated.adminNotes;
-    }
-
-    snapshot.messages[index] = updated;
-    return structuredClone(updated);
-  });
-}
-
-export async function deleteCustomerMessage(id: string): Promise<boolean> {
-  return withStoreWrite((snapshot) => {
-    const index = snapshot.messages.findIndex((m) => m.id === id);
-    if (index === -1) return false;
-    snapshot.messages.splice(index, 1);
     return true;
   });
 }

@@ -195,3 +195,16 @@ Files expected: Product mutation and upload routes, catalogue write guard, focus
 Dependencies: Durable catalogue and product-media contract remains a separate review with Architecture, Database, Security, Product and Testing.
 Conflicts checked: This branch avoids shared admin page, auth internals, contact, inbox, and database paths.
 Status: Implementing a reversible safety guard; not a claim of durable CRUD or issue completion.
+
+## 2026-12-20 — Dexta — #65 durable customer messages
+
+Branch: fix/65-durable-customer-messages
+Role: Application implementation
+Objective: Persist contact submissions and inbox management durably instead of accepting them into an instance-local file.
+Business outcome: A customer receipt corresponds to a durable inquiry and authorized staff can find it, consistent with the Building Memo.
+Scope: Bounded server API, insert-only database credential, Clerk-authenticated inbox RLS, and existing inbox error state.
+Non-goals: Product, discount or upload persistence; new UI layouts; payments; changes to production or credentials; importing old local fixtures.
+Files expected: Contact and admin-inbox route/data modules; additive migration; database and route checks; configuration notes.
+Dependencies: Clerk third-party auth and provisioned admin membership; separate hosted per-environment insert credential and configured Turnstile; DatabaseAgent/SecurityAgent/TestingAgent review.
+Conflicts checked: Started from clean dev at 3ecac3f after #67. The parallel rollback work changes bot deployment code, not message routes or policies.
+Status: Implementation and local verification; independent review pending.

@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { validateMessageInput } from "@/lib/data/messages";
-import {
-  createCustomerMessage,
-  StoreValidationError,
-} from "@/lib/data/store.server";
+import { saveContactMessage } from "@/lib/data/contact-writer.server";
 import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 
 export async function POST(request: Request) {
@@ -54,18 +51,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    const message = await createCustomerMessage(validation.data);
-    return NextResponse.json({ message }, { status: 201 });
-  } catch (error) {
-    if (error instanceof StoreValidationError) {
-      return NextResponse.json(
-        { error: error.message, fieldErrors: error.fieldErrors },
-        { status: 400 },
-      );
-    }
+    const id = await saveContactMessage(validation.data);
+    return NextResponse.json(
+      { message: { id } },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
     return NextResponse.json(
       { error: "Unable to save message at this time." },
-      { status: 500 },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
 }

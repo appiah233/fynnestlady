@@ -105,11 +105,13 @@ function attachLightDismissFallback(dialog: HTMLDialogElement | null) {
 
 interface MessageManagerProps {
   messages: CustomerMessage[];
+  unavailable: boolean;
   onMessagesChange: Dispatch<SetStateAction<CustomerMessage[]>>;
 }
 
 export function MessageManager({
   messages,
+  unavailable,
   onMessagesChange,
 }: MessageManagerProps) {
   const [statusFilter, setStatusFilter] = useState<FilterValue>("all");
@@ -266,6 +268,18 @@ export function MessageManager({
     } finally {
       setIsDeleting(false);
     }
+  }
+
+  if (unavailable) {
+    return (
+      <div
+        role="status"
+        className="rounded-[12px] border border-dashed border-[#dddddd] bg-[#fafafa] px-6 py-12 text-center"
+      >
+        <p className="text-base font-semibold text-[#111111]">Customer inbox unavailable</p>
+        <p className="mt-1 text-xs text-[#666666]">Reload the page to try again.</p>
+      </div>
+    );
   }
 
   return (
