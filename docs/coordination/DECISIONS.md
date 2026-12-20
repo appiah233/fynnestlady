@@ -26,3 +26,7 @@ The owner's active-development instruction and ADR-014 supersede the historical 
 | D-011 | Configure `staging` and protected `production` environments | Require owner production approval and restrict deployment branches | Owner/Security/Architecture |
 
 No pending decision is accepted merely by being documented.
+
+## 2026-12-20 — Sign-in-first checkout (issue #70)
+
+Eric selected **Require sign-in first** for the first Fynnest Lady checkout. Guests can browse and build a cart; the server must require a Clerk customer session before starting checkout. A readiness response never authorizes later mutations: each checkout/order handler must independently authenticate and check ownership. Payments remain off; test-mode Paystack is the next integration stage after checkout prerequisites are agreed.
