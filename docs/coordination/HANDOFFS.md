@@ -144,3 +144,14 @@ Tests: No local test suite run.
 Risks: PR #57 remains draft until the exceptional merge-commit path is reviewed.
 Next owner: Eric Appiah Owusu after fresh CI.
 Next action: Review fresh checks, then use the merge-commit method on PR #57 before returning to release PR #55.
+
+## 2026-12-20 — Sign-in-first checkout boundary
+
+Task ID: #70
+Branch: feature/70-checkout-session
+Completed: Recorded the owner-approved checkout policy. The read-only session endpoint uses only Clerk server session identity. Guests receive 401 when configured, unavailable auth fails closed, and signed-in customers get a readiness status without any user/session identifiers. All responses are private/no-store. Payments remain disabled.
+Evidence: Clean install, lint, TypeScript, production build, and git diff hygiene passed; Node suite 23 passed, 1 database test skipped. Unit tests covered guest, incomplete and authenticated identities and configuration/provider failure. A local production-style build verified /shop and /cart remain public, unavailable auth returns 503/no-store, and POST is refused with 405. No live identity or payment credentials used.
+Risks: Signed-in behavior is unit-verified only. No checkout UI or account return journey is activated. Future order creation must validate session and ownership again at mutation time and use server-authoritative prices. Do not use readiness as payment authorization.
+Rollback: Revert the new read-only route and helper; no data or schema changes.
+Next owner: Cart/UI owner and independent security reviewer.
+Next action: Wire sign-in and return-to-checkout after the integration cart stabilizes (PR #67). Verify with an isolated Clerk test identity, authoritative catalogue and approved delivery/tax behavior before introducing hosted Paystack test checkout, idempotent verified payments, and ownership testing. PR #69 also appends to the coordination ledger; preserve both entries if reconciliation is required.
