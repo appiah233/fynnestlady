@@ -31,3 +31,4 @@ gha-creds-*.json
 *.db-journal
 *.tsbuildinfo
 .fynnestlady-data/
+.playwright-mcp/

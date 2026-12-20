@@ -1,60 +1,174 @@
 import Link from "next/link";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-[var(--border)] bg-[var(--surface-muted)] py-12 sm:py-16">
-      <div className="container-page space-y-10">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-3 no-underline"
-            >
-              <Logo width={52} height={52} />
-              <div className="flex flex-col leading-tight">
-                <span className="font-display text-subheading text-ink">
-                  Fynnestlady
-                </span>
-                <span className="text-caption text-ink-muted">
-                  Skincare Boutique
-                </span>
-              </div>
-            </Link>
-            <p className="m-0 max-w-[24rem] text-body-sm text-ink-muted">
-              Your Skin. Your Needs. Your Fynnest Glow. 12 Years of Experience.
-              A Personal Approach to Your Skin, delivered nationwide across
-              Ghana.
+    <footer className="bg-[#0d0c0c] text-white">
+      {/* Top CTA band */}
+      <div className="border-b border-white/10 py-10">
+        <div className="container-page flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div className="space-y-1.5">
+            <h2 className="font-display m-0 text-subheading text-white">
+              Stay connected with Fynnestlady
+            </h2>
+            <p className="m-0 text-body-sm text-white/75">
+              Questions about your routine, product ingredients, or nationwide
+              Ghana delivery? Our skincare team is here to help.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/contact"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-bold text-white no-underline transition-colors hover:bg-primary-hover hover:text-white"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Send Us a Message</span>
+            </Link>
+            <Link
+              href="/shop"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/25 px-6 py-2.5 text-sm font-bold text-white no-underline transition-colors hover:border-white hover:bg-white/10 hover:text-white"
+            >
+              <span>Browse Skincare</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </div>
 
+      {/* Middle 4-column directory */}
+      <div className="container-page py-12">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
-            <h2 className="m-0 text-utility font-bold uppercase tracking-wider text-ink">
+            <h3 className="m-0 text-caption font-bold uppercase tracking-wider text-white">
               Shop
-            </h2>
-            <ul className="m-0 list-none space-y-2 p-0 text-body-sm">
+            </h3>
+            <ul className="m-0 list-none space-y-2.5 p-0 text-body-sm">
               <li>
-                <Link href="/shop" className="ui-link">
+                <Link
+                  href="/shop"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
                   All Products
                 </Link>
               </li>
               <li>
-                <Link href="/shop?view=concern" className="ui-link">
-                  Shop by Concern
+                <Link
+                  href="/shop?category=Body+Care"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Body Care
                 </Link>
               </li>
               <li>
-                <Link href="/shop?concern=acne-breakouts" className="ui-link">
+                <Link
+                  href="/shop?category=Moisturisers"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Moisturisers
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop?category=Cleansers"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Cleansers
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop?category=Treatments"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Treatments
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="m-0 text-caption font-bold uppercase tracking-wider text-white">
+              Skin Concerns
+            </h3>
+            <ul className="m-0 list-none space-y-2.5 p-0 text-body-sm">
+              <li>
+                <Link
+                  href="/shop?concern=acne-breakouts"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
                   Acne &amp; Breakouts
                 </Link>
               </li>
               <li>
-                <Link href="/shop?concern=dark-spots" className="ui-link">
-                  Dark Spots &amp; Tone
+                <Link
+                  href="/shop?concern=dark-spots"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Dark Spots
                 </Link>
               </li>
               <li>
-                <Link href="/cart" className="ui-link">
+                <Link
+                  href="/shop?concern=uneven-tone"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Uneven Skin Tone
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop?concern=radiance"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Complexion &amp; Radiance
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop?concern=everyday"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Everyday Care
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="m-0 text-caption font-bold uppercase tracking-wider text-white">
+              Customer Care
+            </h3>
+            <ul className="m-0 list-none space-y-2.5 p-0 text-body-sm">
+              <li>
+                <Link
+                  href="/contact"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Message Us / Skincare Advice
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/contact?topic=order-support"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Order Support
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  About Fynnestlady
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/cart"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
                   Your Cart
                 </Link>
               </li>
@@ -62,68 +176,53 @@ export function Footer() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="m-0 text-utility font-bold uppercase tracking-wider text-ink">
-              Customer Care
-            </h2>
-            <ul className="m-0 list-none space-y-2 p-0 text-body-sm">
+            <h3 className="m-0 text-caption font-bold uppercase tracking-wider text-white">
+              Store Management
+            </h3>
+            <ul className="m-0 list-none space-y-2.5 p-0 text-body-sm">
               <li>
-                <Link href="/contact" className="ui-link">
-                  Message Us / Skincare Advice
+                <Link
+                  href="/admin"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
+                  Admin Dashboard
                 </Link>
               </li>
               <li>
-                <Link href="/contact?topic=product-inquiry" className="ui-link">
-                  Product Inquiries
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact?topic=order-support" className="ui-link">
-                  Order Support
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact?topic=skincare-routine" className="ui-link">
-                  Routine Guidance
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" className="ui-link">
-                  About Fynnestlady
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="m-0 text-utility font-bold uppercase tracking-wider text-ink">
-              Account &amp; Store
-            </h2>
-            <ul className="m-0 list-none space-y-2 p-0 text-body-sm">
-              <li>
-                <Link href="/sign-in" className="ui-link">
+                <Link
+                  href="/sign-in"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
                   Sign In
                 </Link>
               </li>
               <li>
-                <Link href="/sign-up" className="ui-link">
+                <Link
+                  href="/sign-up"
+                  className="text-white/75 no-underline transition-colors hover:text-white"
+                >
                   Create Account
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin" className="ui-link">
-                  Store Management
                 </Link>
               </li>
             </ul>
           </div>
         </div>
+      </div>
 
-        <div className="flex flex-col gap-3 border-t border-hairline pt-6 text-caption text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p className="m-0">
-            &copy; {new Date().getFullYear()} Fynnestlady Skincare. Be the
-            Fynnest. Feel the Fynnest Effect.
+      {/* Bottom centered logo & copyright */}
+      <div className="border-t border-white/10 py-8">
+        <div className="container-page flex flex-col items-center gap-3 text-center">
+          <Link
+            href="/"
+            aria-label="Fynnestlady Skincare home"
+            className="inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-sm"
+          >
+            <Logo width={44} height={44} />
+          </Link>
+          <p className="m-0 text-caption text-white/70">
+            &copy; {new Date().getFullYear()} Fynnestlady Skincare. You&rsquo;re
+            the Fynnest&hellip;Be it.
           </p>
-          <p className="m-0">You&rsquo;re the Fynnest&hellip;Be it.</p>
         </div>
       </div>
     </footer>
