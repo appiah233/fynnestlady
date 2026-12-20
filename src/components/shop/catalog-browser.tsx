@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Truck,
   X,
 } from "lucide-react";
@@ -539,31 +540,70 @@ export function CatalogBrowser({
         </div>
       </section>
 
-      {/* 56px Horizontal Trust Bar (category-promise) */}
-      <div className="border-b border-[#eeeeee] bg-[#f9f9f9] py-3.5">
-        <div className="container-page grid gap-3 text-[13px] font-normal text-[#111111] sm:grid-cols-3">
-          <div className="flex items-center gap-2.5 sm:justify-center">
-            <Truck className="h-4 w-4 shrink-0 stroke-[1.6]" aria-hidden="true" />
-            <span>Nationwide delivery across Ghana</span>
-          </div>
-          <div className="flex items-center gap-2.5 sm:justify-center">
-            <ShieldCheck
-              className="h-4 w-4 shrink-0 stroke-[1.6]"
-              aria-hidden="true"
-            />
-            <span>Verified skincare formulations</span>
-          </div>
-          <div className="flex items-center gap-2.5 sm:justify-center">
-            <MessageCircle
-              className="h-4 w-4 shrink-0 stroke-[1.6]"
-              aria-hidden="true"
-            />
-            <Link
-              href="/contact"
-              className="text-[#111111] no-underline hover:text-[#7c184a] hover:underline"
-            >
-              Personal skincare guidance &mdash; 12 years experience
-            </Link>
+      {/* 56px Animated Full-Bleed Trust Marquee Bar (category-promise) */}
+      <div
+        aria-label="Fynnestlady store promises"
+        className="border-b border-[#eeeeee] bg-[#f9f9f9] py-3.5"
+      >
+        <div className="trust-marquee-wrap">
+          <div className="trust-marquee-track text-[13px] font-medium text-[#111111]">
+            {[0, 1].map((dupIndex) => (
+              <div
+                key={dupIndex}
+                aria-hidden={dupIndex === 1 ? "true" : undefined}
+                className={[
+                  "flex shrink-0 items-center gap-12 pr-12 sm:gap-16 sm:pr-16",
+                  dupIndex === 1 ? "trust-marquee-dup" : "",
+                ].join(" ")}
+              >
+                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                  <Truck
+                    className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
+                    aria-hidden="true"
+                  />
+                  <span>Nationwide delivery across Ghana</span>
+                </div>
+                <span className="text-[#cccccc]" aria-hidden="true">
+                  &bull;
+                </span>
+                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                  <ShieldCheck
+                    className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
+                    aria-hidden="true"
+                  />
+                  <span>Verified skincare formulations</span>
+                </div>
+                <span className="text-[#cccccc]" aria-hidden="true">
+                  &bull;
+                </span>
+                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                  <MessageCircle
+                    className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href="/contact"
+                    tabIndex={dupIndex === 1 ? -1 : undefined}
+                    className="text-[#111111] no-underline hover:text-[#7c184a] hover:underline"
+                  >
+                    Personal skincare guidance &mdash; 12 years experience
+                  </Link>
+                </div>
+                <span className="text-[#cccccc]" aria-hidden="true">
+                  &bull;
+                </span>
+                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                  <Sparkles
+                    className="h-4 w-4 shrink-0 stroke-[1.7] text-[#8a651c]"
+                    aria-hidden="true"
+                  />
+                  <span>Curated herbal-inspired body &amp; facial care</span>
+                </div>
+                <span className="text-[#cccccc]" aria-hidden="true">
+                  &bull;
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -740,7 +780,7 @@ export function CatalogBrowser({
             </p>
 
             {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-6 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 2xl:grid-cols-4">
                 {filteredProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}

@@ -19,8 +19,8 @@
   --radius-md: 0.5rem;
   --radius-lg: 0.9rem;
   --shadow-raised: 0 0.4rem 1.5rem rgb(17 17 17 / 8%);
-  --container: 82rem;
-  --gutter: clamp(1rem, 3vw, 2.5rem);
+  --container: 100%;
+  --gutter: clamp(1rem, 2.2vw, 2.5rem);
   --font-body: var(--font-outfit), "Outfit", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-display: var(--font-outfit), "Outfit", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
@@ -63,6 +63,42 @@ a:hover { color: var(--primary); }
 ::selection { background: #edd5df; color: var(--foreground); }
 
 .container-page { width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; }
+
+@keyframes trust-marquee {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.trust-marquee-wrap {
+  overflow: hidden;
+  position: relative;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+
+.trust-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: trust-marquee 28s linear infinite;
+}
+
+.trust-marquee-wrap:hover .trust-marquee-track,
+.trust-marquee-wrap:focus-within .trust-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trust-marquee-track {
+    animation: none;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .trust-marquee-dup {
+    display: none;
+  }
+}
 .font-display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.035em; line-height: 1.12; }
 .text-muted { color: var(--muted-foreground); }
 .sr-only:not(:focus):not(:active) { clip: rect(0 0 0 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
