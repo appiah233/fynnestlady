@@ -29,12 +29,13 @@ jobs:
       - name: Capture deployment context for incident recovery
         env:
           DEPLOYMENT_ID: ${{ github.event.deployment.id || inputs.deployment_id }}
+          DEPLOYMENT_STATUS_ID: ${{ github.event.deployment_status.id }}
           DEPLOYMENT_SHA: ${{ github.event.deployment.sha }}
           DEPLOYMENT_ENVIRONMENT: ${{ github.event.deployment.environment }}
           DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
         run: |
           mkdir -p deployment-context
-          node --input-type=module -e 'import { writeFileSync } from "node:fs"; writeFileSync("deployment-context/context.json", JSON.stringify({ id: process.env.DEPLOYMENT_ID, sha: process.env.DEPLOYMENT_SHA, environment: process.env.DEPLOYMENT_ENVIRONMENT, url: process.env.DEPLOYMENT_URL }, null, 2));'
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; writeFileSync("deployment-context/context.json", JSON.stringify({ id: process.env.DEPLOYMENT_ID, statusId: process.env.DEPLOYMENT_STATUS_ID, sha: process.env.DEPLOYMENT_SHA, environment: process.env.DEPLOYMENT_ENVIRONMENT, url: process.env.DEPLOYMENT_URL }, null, 2));'
       - name: Run read-only production smoke
         env:
           BOT_DEPLOYMENT_ID: ${{ github.event.deployment.id || inputs.deployment_id }}
