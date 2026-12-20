@@ -168,3 +168,17 @@ Files expected: next.config.ts, package manifests, tests/security, tests/e2e, an
 Dependencies: Independent security review, protected dev integration, and separate release review.
 Conflicts checked: Open storefront PR #67 does not modify the framework config, dependency manifests, or security tests.
 Status: Implemented on a feature branch for draft review only.
+
+## 2026-12-20 — Dexta — Admin preview build repair
+
+Task ID: PR #67 / issue #65
+Branch: feature/65-modern-storefront-and-admin
+Role: Implementation
+Objective: Restore a buildable admin preview after merging the storefront security baseline.
+Business outcome: Restore the review environment without loosening access or browser protections, per the Building Memo.
+Scope: Deduplicate the Next.js header configuration; keep the existing shared policy and test the admin entry.
+Non-goals: Production promotion, administrator permissions, data persistence changes, or Cloudflare configuration.
+Files expected: next.config.ts, header and HTTP regression tests, coordination records.
+Dependencies: Existing PR #67 and its review gates; authorized Clerk account for deployed signed-in verification.
+Conflicts checked: Vercel build for b48a45d reports duplicate headers configuration following the dev merge. No change to #71 or permanent branches.
+Status: In progress.

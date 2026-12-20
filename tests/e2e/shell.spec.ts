@@ -25,7 +25,7 @@ test("keyboard user can skip to main content", async ({ page }) => {
 });
 
 test("storefront and account entry serve the browser security headers", async ({ request }) => {
-  for (const path of ["/", "/shop", "/cart", "/sign-in"]) {
+  for (const path of ["/", "/shop", "/cart", "/sign-in", "/admin"]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBeLessThan(400);
     const headers = response.headers();
@@ -33,7 +33,7 @@ test("storefront and account entry serve the browser security headers", async ({
     expect(headers["x-frame-options"], path).toBe("DENY");
     expect(headers["x-content-type-options"], path).toBe("nosniff");
     expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
-    expect(headers["permissions-policy"], path).toBe("camera=(), microphone=(), geolocation=()");
+    expect(headers["permissions-policy"], path).toContain("camera=(), microphone=(), geolocation=()");
     expect(headers["x-powered-by"], path).toBeUndefined();
   }
 });

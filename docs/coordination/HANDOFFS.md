@@ -155,3 +155,9 @@ Risks: Intentional anti-framing also disallows iframe-based external previews. U
 Rollback: Revert the header change if it breaks a verified flow while retaining the patched runtime where possible. No data or schema rollback is needed.
 Next owner: Independent security reviewer and normal protected CI before merge.
 Next action: Verify direct preview navigation and Clerk sign-in with a test account. Keep real checkout disabled until the cart/checkout policy is approved and non-production payment replay, amount/reference/currency checks, customer order isolation, and atomic order finalization pass. See ADR-009 and the commerce invariants.
+
+## 2026-12-20 — Dexta — PR #67 admin preview build repair
+
+Vercel preview build for b48a45d stopped at `next.config.ts` because the dev merge introduced two `headers()` definitions. Keep one global route using the existing shared headers, including Clerk and Turnstile directives. No changes to auth, sign-in requirements, data storage, credentials, or production.
+Evidence: lint, typecheck, production build and 31 Node tests passed; disposable database test skipped without its test URL. Local production smoke: signed-out /admin rendered its sign-in prompt; products, messages and discounts admin APIs denied unauthenticated requests. Five-route Playwright HTTP header test passed.
+Remaining: verify the refreshed protected Vercel preview and an owner-authorized Clerk account. Keep production gated; this fix does not make preview-backed local storage durable. Isolate rollback by reverting only this configuration correction if necessary and do not restore the duplicate configuration.
