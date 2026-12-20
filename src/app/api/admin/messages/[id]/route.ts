@@ -1,80 +1,68 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin.server";
-import {
-  deleteCustomerMessage,
-  StoreValidationError,
-  updateCustomerMessage,
-} from "@/lib/data/store.server";
+import { deleteInboxMessage, updateInboxMessage } from "@/lib/data/customer-inbox.server";
+import { isInboxMessageId, validateMessageUpdate } from "@/lib/data/messages";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
+const headers = { "Cache-Control": "private, no-store" };
+
+function result(body: Record<string, unknown>, status: number) {
+  return NextResponse.json(body, { status, headers });
+}
+
 async function requireAdmin() {
   const session = await getAdminSession();
   if (!session.authorized) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json(
-      {
-        error:
-          status === 401
-            ? "Authentication required."
-            : "Admin access required.",
-      },
-      { status }
-    );
+    return result({ error: status === 401 ? "Authentication required." : "Admin access required." }, status);
   }
-  return null;
+  if (session.mode !== "clerk") return result({ error: "Customer inbox unavailable." }, 503);
+  return session;
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const admin = await requireAdmin();
+  if (admin instanceof NextResponse) return admin;
 
   const { id } = await context.params;
+  if (!isInboxMessageId(id)) return result({ error: "Message not found." }, 404);
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON payload." },
-      { status: 400 }
-    );
+    return result({ error: "Invalid JSON payload." }, 400);
   }
 
+  const patch = validateMessageUpdate(body);
+  if (!patch.ok) return result({ error: patch.error, fieldErrors: patch.fieldErrors }, 400);
+
   try {
-    const updated = await updateCustomerMessage(id, body);
-    if (!updated) {
-      return NextResponse.json(
-        { error: "Message not found." },
-        { status: 404 }
-      );
-    }
-    return NextResponse.json({ message: updated }, { status: 200 });
-  } catch (error) {
-    if (error instanceof StoreValidationError) {
-      return NextResponse.json(
-        { error: error.message, fieldErrors: error.fieldErrors },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json(
-      { error: "Unable to update message." },
-      { status: 500 }
-    );
+    const updated = await updateInboxMessage(admin, id, patch.data);
+    return updated
+      ? result({ message: updated }, 200)
+      : result({ error: "Message not found." }, 404);
+  } catch {
+    return result({ error: "Unable to update message." }, 503);
   }
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const admin = await requireAdmin();
+  if (admin instanceof NextResponse) return admin;
 
   const { id } = await context.params;
-  const deleted = await deleteCustomerMessage(id);
-  if (!deleted) {
-    return NextResponse.json({ error: "Message not found." }, { status: 404 });
-  }
+  if (!isInboxMessageId(id)) return result({ error: "Message not found." }, 404);
 
-  return NextResponse.json({ deleted: true, id }, { status: 200 });
+  try {
+    const deleted = await deleteInboxMessage(admin, id);
+    return deleted
+      ? result({ deleted: true, id }, 200)
+      : result({ error: "Message not found." }, 404);
+  } catch {
+    return result({ error: "Unable to delete message." }, 503);
+  }
 }

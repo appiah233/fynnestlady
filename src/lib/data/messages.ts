@@ -183,3 +183,51 @@ export function validateMessageInput(input: unknown): MessageValidationResult {
     },
   };
 }
+
+export type MessageUpdate = { status?: MessageStatus; adminNotes?: string | null };
+
+export type MessageUpdateResult =
+  | { ok: true; data: MessageUpdate }
+  | { ok: false; error: string; fieldErrors: Record<string, string> };
+
+export function validateMessageUpdate(input: unknown): MessageUpdateResult {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    const error = "Update payload must be a JSON object.";
+    return { ok: false, error, fieldErrors: { _form: error } };
+  }
+
+  const raw = input as Record<string, unknown>;
+  const fieldErrors: Record<string, string> = {};
+  const data: MessageUpdate = {};
+
+  if (raw.status !== undefined) {
+    if (isMessageStatus(raw.status)) {
+      data.status = raw.status;
+    } else {
+      fieldErrors.status =
+        "Status must be 'unread', 'read', 'replied', or 'archived'.";
+    }
+  }
+
+  if (raw.adminNotes !== undefined) {
+    if (raw.adminNotes === null) {
+      data.adminNotes = null;
+    } else if (typeof raw.adminNotes !== "string") {
+      fieldErrors.adminNotes = "Admin notes must be a string.";
+    } else {
+      const trimmed = raw.adminNotes.trim();
+      if (trimmed.length > 2000) {
+        fieldErrors.adminNotes = "Admin notes must be 2000 characters or fewer.";
+      } else {
+        data.adminNotes = trimmed || null;
+      }
+    }
+  }
+
+  const error = Object.values(fieldErrors)[0];
+  return error ? { ok: false, error, fieldErrors } : { ok: true, data };
+}
+
+export function isInboxMessageId(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}

@@ -4,11 +4,8 @@ import { ArrowLeft, Lock, ShieldAlert } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { getAdminSession } from "@/lib/auth/admin.server";
-import {
-  listCustomerMessages,
-  listDiscounts,
-  listManagedProducts,
-} from "@/lib/data/store.server";
+import { listDiscounts, listManagedProducts } from "@/lib/data/store.server";
+import { listInboxMessages } from "@/lib/data/customer-inbox.server";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +102,7 @@ export default async function AdminPage() {
 
   const [products, messages, discounts] = await Promise.all([
     listManagedProducts(),
-    listCustomerMessages(),
+    listInboxMessages(session).catch(() => null),
     listDiscounts(),
   ]);
 

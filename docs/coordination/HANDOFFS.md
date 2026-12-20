@@ -184,3 +184,14 @@ Risks: This is containment, not durable admin CRUD. An authorized admin cannot s
 Blockers: The anonymous catalogue is deliberately read-only. Plan product+variant authoring as one atomic transaction under independently verified Clerk membership, unpublish rather than delete history, define an explicit default variant, and reconcile product_variants.stock with authoritative inventory and append-only movements. Decide the image bucket publication/lifecycle with Security and Product before adding permissions.
 Decisions required: Have the product owner confirm publish/archive semantics and catalogue facts before enabling live writes; get Database/Security review without changing public write privileges.
 Next owner: Architecture, Database, Security, Product and independent Testing before any catalogue activation.
+
+## 2026-12-20 — Issue #65 contact/inbox persistence
+
+Branch: fix/65-durable-customer-messages
+Completed: Replaced contact/inbox snapshot use with PostgreSQL; validated the existing Clerk and Turnstile separation. Public browser roles cannot write inquiries directly; contact server uses a distinct insert-only login group. Unavailable inboxes use the existing empty-state visual treatment with a distinct accessible status; other tabs remain available.
+Evidence: Local npm lint, typecheck and Node tests passed. A disposable PostgreSQL 15.20 fixture applied all migrations, ran both SQL suites, rejected direct anon/customer inserts, denied non-admin inbox access, and let the dedicated contact writer and Clerk admin exercise only their permitted operations. The exact insert statement rejected the database owner credential. A read-only peer reviewed the revised unavailable, empty and tab states.
+Tests: PostgreSQL role/field matrix, local app build, and schema/validation regressions. Hosted Clerk, TLS pooler, Turnstile and cross-request delivery need isolated end-to-end testing.
+Risks: No hosted credential was provisioned. An app-admin without database membership may see an RLS-filtered empty inbox, so confirm both grants during staging. Any legacy snapshot records require a separate, approved recovery review.
+Blockers: Independent DatabaseAgent and SecurityAgent review; follow docs/testing/CUSTOMER_INBOX_STAGING.md; #65 also still needs durable product management verification.
+Next owner: Independent reviewers and owner-approved staging operator.
+Next action: Review the additive migration and provision isolated staging credentials, then verify with a synthetic inquiry; do not close #65 based on this draft.
