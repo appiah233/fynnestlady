@@ -30,7 +30,7 @@ jobs:
           node scripts/pr-inspection.mjs | tee inspection-summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Keep inspection summary for the final review
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: inspection-summary
           path: |
@@ -57,7 +57,7 @@ jobs:
       BOT_LOGIN: fynnestlady-engineering-bot[bot]
     steps:
       - name: Download inspection summary
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: inspection-summary
           path: inspection
@@ -75,8 +75,8 @@ jobs:
           sleep 60
           while true; do
             gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?filter=latest&per_page=100" --paginate \
-              --jq '.check_runs[] | [.name, .status, (.conclusion // ""), .html_url] | @tsv' \
-              | awk -F'\t' -v self="$SELF_CHECK_NAME" '$1 != self' > checks.tsv
+              --jq '.check_runs | sort_by(.id) | .[] | [.name, .status, (.conclusion // ""), .html_url] | @tsv' \
+              | awk -F'\t' -v self="$SELF_CHECK_NAME" '$1 != self { latest[$1] = $0 } END { for (k in latest) print latest[k] }' > checks.tsv
             total=$(grep -c . checks.tsv || true)
             pending=$(awk -F'\t' '$2 != "completed"' checks.tsv | grep -c . || true)
             echo "checks: total=$total pending=$pending"
@@ -163,7 +163,7 @@ jobs:
       - name: Mint GitHub App token
         if: ${{ steps.build.outputs.event != '' }}
         id: app
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         with:
           app-id: ${{ secrets.FYNNESTLADY_APP_ID }}
           private-key: ${{ secrets.FYNNESTLADY_APP_PRIVATE_KEY }}

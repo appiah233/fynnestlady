@@ -6,6 +6,7 @@ import { resolve, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { architectureViolations, branchForIssue, canMergeDev, latestReviewStates, nextRetry, platformSafetyViolations, requiredReviews, validateEvidence } from './bot-core.mjs';
+import { deploymentHostname, executeRollback, requireVerifiedPrior, selectRollbackCandidate, verifyDeploymentRecord, verifyMigrationCompatibility } from './rollback-core.mjs';
 
 const command = process.argv[2];
 const repository = process.env.GITHUB_REPOSITORY || 'appiah233/fynnestlady';
@@ -178,7 +179,13 @@ async function branch(name) { return api(`branches/${encodeURIComponent(name)}`)
  */
 async function checksFor(sha) {
   const checks = await api(`commits/${sha}/check-runs?per_page=100`);
-  return Object.fromEntries((checks.check_runs || []).map(c => [c.name, c.conclusion || c.status]));
+  const sorted = (checks.check_runs || []).slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+  const res = {};
+  for (const c of sorted) {
+    if (res[c.name] === 'success' && (c.conclusion === 'cancelled' || c.conclusion === 'skipped')) continue;
+    res[c.name] = c.conclusion || c.status;
+  }
+  return res;
 }
 /**
  * Ensures `dev` branch exists and its required baseline checks are green.
@@ -579,74 +586,95 @@ async function smoke() {
  * Evaluates production rollback preconditions when production mode is enabled.
  */
 async function rollback() {
+  active();
   production();
   const runId = Number(process.env.BOT_FAILED_RUN_ID);
   let context = {};
   let failedRun;
   let result = 'BLOCKED';
   let reason = '';
-  let previousUrl = '';
+  let attemptedDeployment = '';
 
   try {
     const contextPath = process.env.BOT_DEPLOYMENT_CONTEXT_PATH;
-    if (contextPath && existsSync(contextPath)) context = JSON.parse(await readFile(contextPath, 'utf8'));
-    context.id ||= process.env.BOT_DEPLOYMENT_ID || '';
-    if (!context.id && Number.isSafeInteger(runId) && runId > 0) {
+    let deploymentId;
+    let captured;
+    let status;
+    if (Number.isSafeInteger(runId) && runId > 0) {
       failedRun = await api(`actions/runs/${runId}`);
-      context.sha ||= failedRun.head_sha;
-      context.id = `smoke-run-${runId}`;
+      assert(failedRun.name === 'Post deployment smoke' && failedRun.path === '.github/workflows/post-deployment-smoke.yml' &&
+        failedRun.event === 'deployment_status' && failedRun.conclusion === 'failure',
+      'Rollback trigger is not a failed deployment-status run of the production smoke workflow');
+      assert(contextPath && existsSync(contextPath), 'Failed smoke run has no deployment context artifact');
+      captured = JSON.parse(await readFile(contextPath, 'utf8'));
+      deploymentId = String(captured?.id || '');
+      const statusId = String(captured?.statusId || '');
+      assert(/^[1-9]\d*$/.test(deploymentId) && /^[1-9]\d*$/.test(statusId),
+        'Failed smoke artifact is missing a valid GitHub deployment or status ID');
+      context.id = deploymentId;
+      status = await api(`deployments/${deploymentId}/statuses/${statusId}`);
+    } else {
+      deploymentId = String(process.env.BOT_DEPLOYMENT_ID || '');
+      assert(/^[1-9]\d*$/.test(deploymentId), 'Manual rollback requires an explicit GitHub deployment ID');
+      context.id = deploymentId;
+      const statuses = await api(`deployments/${deploymentId}/statuses?per_page=1`);
+      assert(Array.isArray(statuses), 'GitHub did not return deployment statuses');
+      status = statuses[0];
     }
-    if (context.id && !context.id.startsWith('smoke-run-')) {
-      const deployment = await api(`deployments/${encodeURIComponent(context.id)}`);
-      const statuses = await api(`deployments/${encodeURIComponent(context.id)}/statuses?per_page=1`);
-      context.sha ||= deployment.sha;
-      context.environment ||= deployment.environment;
-      context.url ||= statuses[0]?.environment_url || statuses[0]?.target_url || '';
-    }
-    if (!failedRun && Number.isSafeInteger(runId) && runId > 0) failedRun = await api(`actions/runs/${runId}`);
-    if (failedRun) {
-      assert(failedRun.name === 'Post deployment smoke', 'Rollback trigger is not the production smoke workflow');
-      assert(failedRun.conclusion === 'failure', 'Rollback trigger did not fail');
-      context.sha ||= failedRun.head_sha;
-    }
-    assert(context.environment === 'Production', 'Failed deployment is not in the Production environment');
-    assert(/^[0-9a-f]{40}$/i.test(String(context.sha || '')), 'Failed deployment commit SHA is missing or invalid');
-    assert(process.env.VERCEL_TOKEN, 'VERCEL_TOKEN secret is required for automatic production rollback');
+    context = verifyDeploymentRecord(await api(`deployments/${deploymentId}`), status, { id: deploymentId, captured });
+    const priorId = requireVerifiedPrior({
+      workflowEvent: process.env.GITHUB_EVENT_NAME,
+      workflowRef: process.env.GITHUB_REF,
+      previousId: process.env.BOT_PREVIOUS_DEPLOYMENT_ID,
+      confirmed: process.env.BOT_CONFIRM_PREVIOUS_LIVE === 'true',
+    });
+    assert(process.env.VERCEL_TOKEN, 'The production environment rollback token is required for manual rollback');
     assert(/^team_[A-Za-z0-9]+$/.test(process.env.VERCEL_ORG_ID || ''), 'VERCEL_ORG_ID repository variable must contain the Vercel team ID');
     assert(/^prj_[A-Za-z0-9]+$/.test(process.env.VERCEL_PROJECT_ID || ''), 'VERCEL_PROJECT_ID repository variable must contain the Vercel project ID');
-    const productionUrl = new URL(process.env.VERCEL_PRODUCTION_URL || '');
-    assert(productionUrl.protocol === 'https:' && productionUrl.pathname === '/', 'VERCEL_PRODUCTION_URL must be an HTTPS origin');
+    const canonicalHost = deploymentHostname(process.env.VERCEL_PRODUCTION_URL);
+    assert(canonicalHost, 'VERCEL_PRODUCTION_URL must be an HTTPS origin');
+    const productionUrl = new URL(process.env.VERCEL_PRODUCTION_URL);
 
-    const params = new URLSearchParams({ projectId: process.env.VERCEL_PROJECT_ID, target: 'production', limit: '20', teamId: process.env.VERCEL_ORG_ID });
-    const vercelResponse = await fetch(`https://api.vercel.com/v6/deployments?${params}`, {
-      headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` },
-      signal: AbortSignal.timeout(20000),
-    });
-    assert(vercelResponse.ok, `Vercel deployment lookup failed: HTTP ${vercelResponse.status}`);
-    const deployments = (await vercelResponse.json()).deployments || [];
-    const readyProduction = deployments
-      .filter(d => d.target === 'production' && d.readyState === 'READY' && d.url)
-      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-    const activeIndex = readyProduction.findIndex(d => String(d.meta?.githubCommitSha || '').toLowerCase() === String(context.sha).toLowerCase());
-    assert(activeIndex === 0, 'Failed deployment is not the current Vercel production deployment; skipped rollback to protect a newer release');
-    const previous = readyProduction[activeIndex + 1];
-    assert(previous?.url, 'No earlier ready production deployment is available for rollback');
-    const previousSha = String(previous.meta?.githubCommitSha || '');
-    assert(/^[0-9a-f]{40}$/i.test(previousSha), 'Previous deployment commit SHA is unavailable; cannot verify rollback compatibility');
-    const comparison = await api(`compare/${previousSha}...${context.sha}`);
-    const migrations = (comparison.files || []).map(file => file.filename).filter(path => /^supabase\/migrations\//i.test(path));
-    assert(migrations.length === 0, `Database migrations changed after the previous production deployment (${migrations.join(', ')}); human data-compatibility review is required`);
-    previousUrl = /^https:\/\//.test(previous.url) ? previous.url : `https://${previous.url}`;
+    async function vercelRead(path, params, operation) {
+      const response = await fetch(`https://api.vercel.com/${path}?${new URLSearchParams(params)}`, {
+        headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+      });
+      assert(response.ok, `${operation} failed: HTTP ${response.status}`);
+      return response.json();
+    }
 
+    const projectId = process.env.VERCEL_PROJECT_ID;
+    const projectParams = { projectId, teamId: process.env.VERCEL_ORG_ID };
+    const [failedLookup, priorLookup] = await Promise.all([
+      vercelRead('v7/deployments', { ...projectParams, target: 'production', sha: context.sha, limit: '100' }, 'Vercel failed deployment lookup'),
+      vercelRead('v7/deployments', { ...projectParams, target: 'production', ids: priorId, rollbackCandidate: 'true', limit: '1' },
+        'Vercel rollback eligibility lookup'),
+    ]);
+    assert(Array.isArray(failedLookup.deployments) && Array.isArray(priorLookup.deployments), 'Vercel did not return a deployment list');
+    const { failedId, previousId, previousSha } = selectRollbackCandidate(
+      failedLookup.deployments, priorLookup.deployments, context, canonicalHost, priorId);
+    verifyMigrationCompatibility(await api(`compare/${previousSha}...${context.sha}`));
+
+    const canonicalAlias = () => vercelRead(`v4/aliases/${encodeURIComponent(canonicalHost)}`, projectParams, 'Vercel production alias lookup');
     await mkdir('.vercel', { recursive: true });
-    await writeFile('.vercel/project.json', JSON.stringify({ orgId: process.env.VERCEL_ORG_ID, projectId: process.env.VERCEL_PROJECT_ID }));
-    run('npx', ['--yes', 'vercel@48.10.0', 'rollback', previousUrl, '--token', process.env.VERCEL_TOKEN, '--timeout', '120s']);
-    run('npx', ['--yes', 'vercel@48.10.0', 'rollback', 'status', '--token', process.env.VERCEL_TOKEN, '--timeout', '120s']);
-
-    const health = await fetch(new URL('/api/health', productionUrl), { redirect: 'error', signal: AbortSignal.timeout(15000) });
-    assert(health.ok, `Post-rollback production health failed: HTTP ${health.status}`);
+    await writeFile('.vercel/project.json', JSON.stringify({ orgId: process.env.VERCEL_ORG_ID, projectId }));
+    const healthStatus = await executeRollback({
+      canonicalHost, projectId, failedId, previousId, canonicalAlias,
+      rollbackTo(target) {
+        attemptedDeployment = target;
+        run('npx', ['--yes', 'vercel@48.10.0', 'rollback', target, '--token', process.env.VERCEL_TOKEN, '--timeout', '120s']);
+        run('npx', ['--yes', 'vercel@48.10.0', 'rollback', 'status', '--token', process.env.VERCEL_TOKEN, '--timeout', '120s']);
+      },
+      async verifyHealth() {
+        const health = await fetch(new URL('/api/health', productionUrl), { redirect: 'error', signal: AbortSignal.timeout(15000) });
+        assert(health.ok, `Post-rollback production health failed: HTTP ${health.status}`);
+        return health.status;
+      },
+    });
     result = 'ROLLED_BACK_AND_HEALTHY';
-    reason = `Production smoke failed for deployment ${context.id}; Vercel rolled traffic back to the previous production deployment and the canonical health endpoint returned HTTP ${health.status}.`;
+    reason = `Production smoke failed for deployment ${context.id}; Vercel rolled traffic back to the previous production deployment and the canonical health endpoint returned HTTP ${healthStatus}.`;
   } catch (error) {
     const raw = String(error?.message || error);
     reason = raw.replaceAll(process.env.VERCEL_TOKEN || '\0', '[REDACTED]').slice(0, 1200);
@@ -662,7 +690,7 @@ async function rollback() {
     `**Deployment:** ${identity}`,
     `**Commit:** ${context.sha || 'unknown'}`,
     `**Failed smoke run:** ${runUrl}`,
-    previousUrl ? `**Restored deployment:** ${previousUrl}` : '',
+    attemptedDeployment ? `**${result === 'ROLLED_BACK_AND_HEALTHY' ? 'Verified restored' : 'Attempted target'} deployment:** ${attemptedDeployment}` : '',
     '',
     'The bot did not revert database, payment, order, or inventory state.',
   ].filter(Boolean).join('\n');

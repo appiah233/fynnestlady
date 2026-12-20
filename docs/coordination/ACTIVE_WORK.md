@@ -1,5 +1,33 @@
 # Active Work
 
+## 2026-10-28T16:02:00Z Codex — PR-55-RELEASE-CONFLICTS
+
+Task ID: PR-55-RELEASE-CONFLICTS / issue #56
+Branch: fix/56-release-sync
+Role: Release branch coordination
+Objective: Bring merged main history back into dev so release PR #55 can compare without coordination-file conflicts.
+Business outcome: Restore a reviewable dev-to-main release path while preserving the Building Memo's protected branch governance.
+Scope: Merge origin/main into a branch from origin/dev and preserve both coordination histories.
+Non-goals: Direct push to dev/main, release merge, production deployment, or unrelated code changes.
+Files expected: docs/coordination/ACTIVE_WORK.md and docs/coordination/HANDOFFS.md.
+Dependencies: PR #47 already merged to main; PR #54 already merged to dev; protected PR review for this sync.
+Conflicts checked: Only the two coordination files conflict; main has no entries in the conflicting regions, so dev entries are retained.
+Status: Two coordination conflicts resolved in draft PR #57. Required merge-commit review pending; PR metadata corrected for inspection.
+
+## 2026-10-28T15:42:00Z Codex — REFERENCE-HOMEPAGE
+
+Task ID: REFERENCE-HOMEPAGE / issue #53
+Branch: feature/53-reference-homepage
+Role: DesignAgent perspective and storefront implementation
+Objective: Adapt the supplied beauty storefront reference into the Fynnestlady home page.
+Business outcome: Give shoppers a clear, image-led path from brand introduction to verified products, following the Building Memo.
+Scope: Home page hero, two campaign panels, featured product hierarchy, supporting responsive styles, and original campaign photography.
+Non-goals: New product claims, invented catalogue items, checkout changes, or production deployment.
+Files expected: src/app/page.tsx, src/components/sections/hero.tsx, src/components/sections/featured-products.tsx, src/components/sections/campaign-tiles.tsx, src/app/globals.css, public/images/campaign-*.png, coordination records.
+Dependencies: Existing verified catalogue, existing shop filters, owner-supplied visual reference.
+Conflicts checked: Clean dev checkout and current origin/dev; no concurrent local changes.
+Status: In progress. Design review: keep live text accessible, use original editorial imagery, preserve brand palette and verified product names/prices, maintain mobile reading order and 44px actions.
+
 ## 2026-10-28T14:24:57Z Codex
 
 Task ID: PR-47-NO-GEMINI-EVIDENCE
@@ -126,3 +154,71 @@ Files expected: .github/workflows/production-gate.yml, scripts/bot.mjs, coordina
 Dependencies: PR #47, existing production hold and owner review, required checks on follow-up PR.
 Conflicts checked: PR #50 merged into dev at 3ccbdbb; this branch starts from that commit. Existing CodeRabbit threads 4402007897 and 4402007924 track these findings.
 Status: Implementation in progress.
+
+## 2026-12-20 — Fynnest Lady storefront hardening
+
+Task ID: Issue #68
+Branch: security/68-storefront-hardening
+Role: Implementation
+Objective: Apply a maintainable browser security baseline to the currently deployed product surface.
+Business outcome: Reduce browser-side risk without changing browsing or purchase intent flows, following the Building Memo.
+Scope: Next.js 15 patch, response headers, and regression assertions.
+Non-goals: Payment enablement, schema or storefront UI changes, provider configuration, deployment.
+Files expected: next.config.ts, package manifests, tests/security, tests/e2e, and coordination records.
+Dependencies: Independent security review, protected dev integration, and separate release review.
+Conflicts checked: Open storefront PR #67 does not modify the framework config, dependency manifests, or security tests.
+Status: Implemented on a feature branch for draft review only.
+
+## 2026-12-20 — Dexta — Issue #72 / PR #73 dev merge race
+
+Branch: fix/72-bot-merge-unstable-race
+Role: Implementation verification
+Objective: Let the existing trusted dev controller proceed when GitHub's aggregate state is unstable but all explicit gates pass.
+Business outcome: Restore protected development merging without weakening release safeguards, per the Building Memo.
+Scope: Merge eligibility, regression tests, and correcting the PR base from main to dev.
+Non-goals: Live merge, branch-protection edits, review or evidence waivers, deployment, and changes to workflows or credentials.
+Files expected: scripts/bot-core.mjs, tests/bot-core.test.mjs, coordination records.
+Dependencies: ADR-011, ADR-014, independent exact-head approval and branch protection. The current controller loads from trusted dev.
+Conflicts checked: Existing branch is one commit ahead of dev; changes are isolated to bot controls and tests.
+Status: In progress.
+
+## 2026-12-20 — Dexta rollback guard
+
+Task ID: Issue #25
+Branch: fix/25-verify-active-production-deployment
+Role: Implementation
+Objective: Guard automatic rollback by deployment identity rather than commit age.
+Business outcome: Restore failed releases without moving traffic away from another deployment, in line with the Building Memo.
+Scope: Rollback controller, workflow serialization, safety tests, and runbook.
+Non-goals: Enable production, provision credentials or change existing release gates, run a live rollback, change the database, or modify storefront behavior.
+Files expected: scripts/bot.mjs, scripts/rollback-core.mjs, .github/workflows/bot-rollback.yml, tests/rollback-core.test.mjs, runbook and coordination records.
+Dependencies: Current dev, Vercel alias metadata, independently reviewed GitHub PR.
+Conflicts checked: Isolated branch; no storefront, bot merge-gate, or release PR edits.
+Status: In progress.
+
+## 2026-12-20 — Dexta — #65 catalogue mutation safety
+
+Task ID: #65 catalogue mutation safety
+Branch: fix/65-catalogue-write-safety
+Role: Implementation, scoped to catalogue routes
+Objective: Stop hosted admin product mutations and uploads from reporting success against a non-durable store.
+Business outcome: Do not mislead store staff or surface lost changes as success, consistent with the Building Memo.
+Scope: Allow existing fixture writes only in unconfigured local development; return a clear failure otherwise.
+Non-goals: Database permissions, schema, inventory, checkout, product publication, UI changes, deployment, and the parallel contact/inbox remediation.
+Files expected: Product mutation and upload routes, catalogue write guard, focused tests, coordination records.
+Dependencies: Durable catalogue and product-media contract remains a separate review with Architecture, Database, Security, Product and Testing.
+Conflicts checked: This branch avoids shared admin page, auth internals, contact, inbox, and database paths.
+Status: Implementing a reversible safety guard; not a claim of durable CRUD or issue completion.
+
+## 2026-12-20 — Dexta — #65 durable customer messages
+
+Branch: fix/65-durable-customer-messages
+Role: Application implementation
+Objective: Persist contact submissions and inbox management durably instead of accepting them into an instance-local file.
+Business outcome: A customer receipt corresponds to a durable inquiry and authorized staff can find it, consistent with the Building Memo.
+Scope: Bounded server API, insert-only database credential, Clerk-authenticated inbox RLS, and existing inbox error state.
+Non-goals: Product, discount or upload persistence; new UI layouts; payments; changes to production or credentials; importing old local fixtures.
+Files expected: Contact and admin-inbox route/data modules; additive migration; database and route checks; configuration notes.
+Dependencies: Clerk third-party auth and provisioned admin membership; separate hosted per-environment insert credential and configured Turnstile; DatabaseAgent/SecurityAgent/TestingAgent review.
+Conflicts checked: Started from clean dev at 3ecac3f after #67. The parallel rollback work changes bot deployment code, not message routes or policies.
+Status: Implementation and local verification; independent review pending.

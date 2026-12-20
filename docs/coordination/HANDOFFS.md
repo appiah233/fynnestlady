@@ -106,3 +106,92 @@ Risks: Production gate remains disabled, so its updated issue parser cannot be e
 Blockers: Required CI and independent owner review of the follow-up PR.
 Next owner: Eric Appiah Owusu for review; Engineering Bot for eligible protected dev merge.
 Next action: Open follow-up PR, inspect its gates, then update release PR #47 after integration.
+
+## 2026-10-28T15:48:00Z Codex — issue #53 reference-led home page
+
+Task ID: REFERENCE-HOMEPAGE / issue #53
+Branch: feature/53-reference-homepage
+Role: DesignAgent perspective and storefront implementation
+Completed: Reworked the home page hierarchy around an original editorial hero, two campaign panels, and the existing verified product catalogue. Added category links into the existing shop filter and a delivery announcement. Kept products, names, prices, stock status, and concern guidance sourced from existing code.
+Evidence: Owner-supplied reference; generated images inspected before use; source diff and catalogue category inspected.
+Tests: Not run; the owner requested design implementation, not verification. CI and independent design/acceptance review remain for the PR.
+Risks: Editorial photography is generated and must not be interpreted as product imagery or an efficacy claim. The design needs mobile, desktop, keyboard, and zoom review before merge.
+Blockers: Required CI and independent review.
+Decisions required: None for this bounded visual update.
+Next owner: Eric Appiah Owusu for design direction; independent reviewer for PR acceptance.
+Next action: Review the PR preview and required checks; merge to dev only through protected governance.
+
+## 2026-10-28T16:04:00Z Codex — PR #55 release conflict resolution
+
+Task ID: PR-55-RELEASE-CONFLICTS / issue #56
+Branch: fix/56-release-sync
+Completed: Merged the existing main release history into a branch from dev. Resolved the two coordination-file conflicts by retaining the dev-only issue #53 entries and all common history.
+Evidence: Git merge identified only ACTIVE_WORK.md and HANDOFFS.md as conflicts; reviewed both conflict regions.
+Tests: No test suite run. Conflict marker and diff hygiene inspection to follow; automated PR CI will evaluate the merge.
+Risks: Release PR #55 remains under its normal main review and production gates. The sync PR must use a merge commit through protected dev; a squash merge would not preserve main ancestry and would leave #55 conflicted.
+Blockers: Required CI and independent review of the sync PR.
+Decisions required: None for this non-destructive history sync.
+Next owner: Eric Appiah Owusu for the exceptional merge-commit choice after independent review; owner for the release hold.
+Next action: Merge the sync PR into dev with GitHub's merge-commit method after checks and review, then recheck PR #55 mergeability.
+
+## 2026-10-28T17:08:00Z Codex — PR #57 inspection correction
+
+Task ID: PR-55-RELEASE-CONFLICTS / issue #56
+Branch: fix/56-release-sync
+Completed: Corrected PR #57's required evidence headings after its first automated inspection failed; the next inspection passed. A fresh coordination commit is needed because the final bot review still reads the old failed check on the same head SHA.
+Evidence: GitHub Actions inspection run 40732094808 succeeded; final review on that head listed the earlier failed inspection from run 40731810904.
+Tests: No local test suite run.
+Risks: PR #57 remains draft until the exceptional merge-commit path is reviewed.
+Next owner: Eric Appiah Owusu after fresh CI.
+Next action: Review fresh checks, then use the merge-commit method on PR #57 before returning to release PR #55.
+
+## 2026-12-20 — Fynnest Lady storefront hardening
+
+Task ID: #68
+Branch: security/68-storefront-hardening
+Completed: Updated the Next.js 15 runtime and matching lint config to 15.5.31. Added anti-framing, no-sniff, referrer and permissions headers, plus a CSP limited to framing, object embedding and base URLs. Removed the framework response banner. The change follows the Building Memo; no new runtime service is required.
+Evidence: A clean lockfile install, lint, TypeScript and production build passed locally. Node tests: 21 passed, one disposable database test skipped because no test database was configured. The HTTP response test passed on the production build for /, /shop, /cart and /sign-in. The eight visual/keyboard tests could not start local Chromium; repeat on CI. No credentials or live data used.
+Risks: Intentional anti-framing also disallows iframe-based external previews. Use a direct preview tab. This is not a full script policy, a firewall change, or proof of signed-in Clerk behavior.
+Rollback: Revert the header change if it breaks a verified flow while retaining the patched runtime where possible. No data or schema rollback is needed.
+Next owner: Independent security reviewer and normal protected CI before merge.
+Next action: Verify direct preview navigation and Clerk sign-in with a test account. Keep real checkout disabled until the cart/checkout policy is approved and non-production payment replay, amount/reference/currency checks, customer order isolation, and atomic order finalization pass. See ADR-009 and the commerce invariants.
+
+## 2026-12-20 — Dexta — Issue #72 / PR #73
+
+GitHub's aggregate unstable state can reflect the merge job's own pending check. The dev eligibility predicate now permits that advisory state only with confirmed mergeability, open/ready dev PR, passing named checks, current evidence, and no review blockers or kill switch. The CLI still requires its final-review check and independent exact-head human approval, passes the reviewed head SHA to GitHub, and does not bypass branch protection. Unknown, blocked, behind, and conflicting states still stop.
+Evidence: npm test passed 22 tests, including the unstable-state regression and rejection matrix. The disposable PostgreSQL test skipped because no test database URL was configured; no data changes. git diff --check passed.
+Risk/rollback: if GitHub declines an attempted protected merge, retain the block and inspect the exact reason; never override protection. Revert the issue #72 squash on dev if necessary. The running workflow uses trusted dev, so the behavior will not change until the protected PR lands. Next: independent exact-head review and CI, no production promotion.
+
+## 2026-12-20 — Dexta rollback guard
+
+Task ID: Issue #25
+Branch: fix/25-verify-active-production-deployment
+Completed: Removed timestamp-based rollback selection. Inspect failed GitHub deployment/status and current Vercel alias. Automatic failed smoke reports an incident without receiving Vercel credentials; guarded manual dispatch on main uses the production environment and requires an explicitly history-verified prior ID and Vercel rollback eligibility.
+Evidence: 42 Node tests passed, one disposable database test skipped without a database URL; lint, typecheck, bot syntax, foundation validation, and diff hygiene passed. Issue #25 remains open.
+Risks: Vercel rollback has no documented atomic alias precondition; the final read cannot rule out an operator or dashboard race. No production secret, setting, or traffic was touched.
+Blockers: Production environment protections and environment-only credential provisioning remain unverified, and a non-production operator drill is still needed. Automatic recovery additionally needs trusted prior-live evidence from an authorized release process.
+Next owner: Independent control-plane reviewer.
+Next action: Review the exact branch against the Building Memo and dev checks. Do not enable production or treat a CI pass as a live recovery drill.
+
+## 2026-12-20 — Dexta — #65 catalogue mutation safety
+
+Task ID: #65 catalogue mutation safety
+Branch: fix/65-catalogue-write-safety
+Completed: Storefront/admin HTTP routes reject deployed catalogue writes and uploads rather than use process-local fixture files. Unconfigured local Next development remains writable for synthetic demos.
+Evidence: On local Next with the Vercel flag set, product POST, PATCH and DELETE and upload POST all returned 503 with private/no-store and an explicit not-saved message; no local data directory or upload directory appeared.
+Tests: Lint, typecheck and Node suite passed (37 pass, 1 disposable database test skipped; full DB gate still required when persistence changes). No production access or mutation.
+Risks: This is containment, not durable admin CRUD. An authorized admin cannot save these operations in deployed environments until a reviewed backend replaces the fixture store.
+Blockers: The anonymous catalogue is deliberately read-only. Plan product+variant authoring as one atomic transaction under independently verified Clerk membership, unpublish rather than delete history, define an explicit default variant, and reconcile product_variants.stock with authoritative inventory and append-only movements. Decide the image bucket publication/lifecycle with Security and Product before adding permissions.
+Decisions required: Have the product owner confirm publish/archive semantics and catalogue facts before enabling live writes; get Database/Security review without changing public write privileges.
+Next owner: Architecture, Database, Security, Product and independent Testing before any catalogue activation.
+
+## 2026-12-20 — Issue #65 contact/inbox persistence
+
+Branch: fix/65-durable-customer-messages
+Completed: Replaced contact/inbox snapshot use with PostgreSQL; validated the existing Clerk and Turnstile separation. Public browser roles cannot write inquiries directly; contact server uses a distinct insert-only login group. Unavailable inboxes use the existing empty-state visual treatment with a distinct accessible status; other tabs remain available.
+Evidence: Local npm lint, typecheck and Node tests passed. A disposable PostgreSQL 15.20 fixture applied all migrations, ran both SQL suites, rejected direct anon/customer inserts, denied non-admin inbox access, and let the dedicated contact writer and Clerk admin exercise only their permitted operations. The exact insert statement rejected the database owner credential. A read-only peer reviewed the revised unavailable, empty and tab states.
+Tests: PostgreSQL role/field matrix, local app build, and schema/validation regressions. Hosted Clerk, TLS pooler, Turnstile and cross-request delivery need isolated end-to-end testing.
+Risks: No hosted credential was provisioned. An app-admin without database membership may see an RLS-filtered empty inbox, so confirm both grants during staging. Any legacy snapshot records require a separate, approved recovery review.
+Blockers: Independent DatabaseAgent and SecurityAgent review; follow docs/testing/CUSTOMER_INBOX_STAGING.md; #65 also still needs durable product management verification.
+Next owner: Independent reviewers and owner-approved staging operator.
+Next action: Review the additive migration and provision isolated staging credentials, then verify with a synthetic inquiry; do not close #65 based on this draft.

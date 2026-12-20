@@ -9,39 +9,44 @@ on:
         description: Failed production deployment identifier
         required: true
         type: string
+      previous_deployment_id:
+        description: Vercel deployment ID proven to have served immediately before the failed one
+        required: true
+        type: string
+      confirm_previous_live:
+        description: I checked production alias history and verified this exact previous live deployment
+        required: true
+        type: boolean
+        default: false
 permissions: {}
 env:
   FYNNESTLADY_BOT_ENABLED: ${{ vars.FYNNESTLADY_BOT_ENABLED }}
   FYNNESTLADY_PRODUCTION_ENABLED: ${{ vars.FYNNESTLADY_PRODUCTION_ENABLED }}
 concurrency:
-  group: bot-rollback-${{ github.event.workflow_run.id || inputs.deployment_id }}
+  group: bot-rollback-production
   cancel-in-progress: false
 jobs:
-  rollback:
-    if: ${{ vars.FYNNESTLADY_BOT_ENABLED == 'true' && vars.FYNNESTLADY_PRODUCTION_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure') }}
+  record-incident:
+    if: ${{ github.ref == 'refs/heads/main' && vars.FYNNESTLADY_BOT_ENABLED == 'true' && vars.FYNNESTLADY_PRODUCTION_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       actions: read
       contents: read
-      deployments: read
-      issues: write
-      pull-requests: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: main
           persist-credentials: false
       - name: Download failed deployment context
-        if: ${{ github.event_name == 'workflow_run' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: deployment-context
           path: deployment-context
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
         continue-on-error: true
-      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         id: app
         with:
           app-id: ${{ secrets.FYNNESTLADY_APP_ID }}
@@ -51,13 +56,41 @@ jobs:
           permission-deployments: read
           permission-issues: write
           permission-pull-requests: write
-      - name: Roll back failed production release and explain the recovery
+      - name: Record the failure without changing production traffic
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
+          BOT_DEPLOYMENT_CONTEXT_PATH: ${{ github.workspace }}/deployment-context/context.json
+        run: node scripts/bot.mjs rollback
+
+  manual-rollback:
+    if: ${{ github.ref == 'refs/heads/main' && vars.FYNNESTLADY_BOT_ENABLED == 'true' && vars.FYNNESTLADY_PRODUCTION_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.confirm_previous_live }}
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        id: app
+        with:
+          app-id: ${{ secrets.FYNNESTLADY_APP_ID }}
+          private-key: ${{ secrets.FYNNESTLADY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-deployments: read
+          permission-issues: write
+          permission-pull-requests: write
+      - name: Restore the explicitly verified earlier production deployment
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           BOT_DEPLOYMENT_ID: ${{ inputs.deployment_id }}
-          BOT_FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
-          BOT_DEPLOYMENT_CONTEXT_PATH: ${{ github.workspace }}/deployment-context/context.json
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          BOT_PREVIOUS_DEPLOYMENT_ID: ${{ inputs.previous_deployment_id }}
+          BOT_CONFIRM_PREVIOUS_LIVE: ${{ inputs.confirm_previous_live }}
+          VERCEL_TOKEN: ${{ secrets.FYNNESTLADY_PRODUCTION_ROLLBACK_VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           VERCEL_PRODUCTION_URL: ${{ vars.VERCEL_PRODUCTION_URL }}
