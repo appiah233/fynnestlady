@@ -9,6 +9,7 @@ import {
   type ProductVariant,
   type SkinType,
 } from "@/lib/data/products";
+import { listManagedProducts } from "@/lib/data/store.server";
 
 type SupabaseVariantRow = {
   id: string;
@@ -92,12 +93,17 @@ function mapSupabaseRowToProduct(row: SupabaseProductRow): Product {
   };
 }
 
+/** Clears the in-process server catalogue cache (called after admin mutations). */
+export function invalidateCatalogueCache(): void {
+  globalForCatalogue.__fynnestladyCatalogueCache = undefined;
+}
+
 /**
  * Server-only catalogue reader with `globalThis` caching across Next.js RSC route bundles.
  */
 export async function fetchAllProducts(): Promise<Product[]> {
   if (!isSupabaseConfigured()) {
-    return VERIFIED_PRODUCTS;
+    return listManagedProducts();
   }
 
   const now = Date.now();
@@ -134,6 +140,9 @@ export async function fetchAllProducts(): Promise<Product[]> {
       return result;
     } catch (error) {
       globalForCatalogue.__fynnestladyCatalogueCache = undefined;
+      if (process.env.NODE_ENV !== "production") {
+        return listManagedProducts();
+      }
       throw error;
     }
   })();

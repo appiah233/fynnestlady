@@ -436,23 +436,3 @@ dialog::backdrop {
   .home-campaign__copy h2 { font-size: 1.45rem; }
   .home-featured .ui-product-card__image { aspect-ratio: 4 / 5; }
 }
-
-
-/* Top-layer modal dialog and drawer scroll containment (modern-web-guidance: dialog) */
-dialog:modal {
-  overscroll-behavior: contain;
-}
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-.ui-drawer {
-  background: var(--surface-panel);
-  border-inline-start: 1px solid var(--hairline);
-  padding: 0;
-  max-width: min(100%, 26rem);
-}
-.ui-drawer[open] {
-  display: flex;
-  flex-direction: column;
-}

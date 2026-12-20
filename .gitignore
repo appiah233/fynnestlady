@@ -30,3 +30,4 @@ gha-creds-*.json
 *.db
 *.db-journal
 *.tsbuildinfo
+.fynnestlady-data/

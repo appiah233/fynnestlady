@@ -8,13 +8,18 @@ import { WhyFynnestlady } from "@/components/sections/why-fynnestlady";
 import { EducationSection } from "@/components/sections/education";
 import { BrandCTA } from "@/components/sections/brand-cta";
 import { NewsletterSection } from "@/components/sections/newsletter";
+import { fetchAllProducts } from "@/lib/data/products.server";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const products = await fetchAllProducts();
+
   return (
     <div>
       <HeroSection />
       <CampaignTiles />
-      <FeaturedProducts />
+      <FeaturedProducts products={products} />
       <ConcernGrid />
       <BrandExperience />
       <DiscoverySection />
