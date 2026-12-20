@@ -84,7 +84,7 @@ export function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-[#eeeeee] bg-white transition-shadow duration-200 hover:shadow-md">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[14px] border border-[#eeeeee] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#dcdcdc] hover:shadow-[0_14px_34px_rgba(17,17,17,0.08)]">
       {/* Image stage (item-container) */}
       <Link
         href={`/shop/${product.slug}`}

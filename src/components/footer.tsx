@@ -1,30 +1,47 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 
 export function Footer() {
   return (
     <footer className="bg-[#000000] text-white">
-      {/* Top centered band */}
-      <div className="border-b border-white/10 py-12 text-center">
-        <div className="container-page">
-          <h2 className="m-0 text-[24px] font-semibold tracking-tight text-white sm:text-[28px]">
+      {/* Top Hero Footer Band with High-Resolution Botanical Texture */}
+      <div className="relative overflow-hidden border-b border-white/10 py-16 text-center sm:py-20">
+        <Image
+          src="/images/footer-banner-luxury.jpg"
+          alt=""
+          fill
+          quality={90}
+          sizes="100vw"
+          aria-hidden="true"
+          className="object-cover object-center opacity-75"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/45 to-black/85"
+        />
+        <div className="container-page relative z-10">
+          <p className="m-0 mb-2 text-[12px] font-medium uppercase tracking-[0.16em] text-[#d9b061]">
+            Fynnestlady Skincare Studio
+          </p>
+          <h2 className="m-0 text-[26px] font-semibold tracking-[-0.02em] text-white sm:text-[34px]">
             Stay connected with Fynnestlady
           </h2>
-          <p className="m-0 mt-1 text-[14px] text-white/70">
+          <p className="mx-auto m-0 mt-2 max-w-[34rem] text-[14px] font-light text-white/80 sm:text-[15px]">
             Get skincare guidance, product restocks, and personal support across
             Ghana
           </p>
 
-          <div className="mx-auto mt-6 flex max-w-[440px] items-stretch gap-1 overflow-hidden rounded-[6px] bg-white p-1">
+          <div className="mx-auto mt-7 flex max-w-[460px] items-stretch gap-1.5 overflow-hidden rounded-full border border-white/15 bg-white/95 p-1.5 shadow-lg backdrop-blur-md">
             <Link
               href="/contact"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[4px] bg-[#111111] px-4 text-[13px] font-medium !text-white no-underline transition-colors hover:bg-[#7c184a] hover:!text-white"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[#111111] px-5 text-[13px] font-medium !text-white no-underline transition-all duration-200 hover:bg-[#7c184a] hover:!text-white"
             >
               Send Us a Message
             </Link>
             <Link
               href="/shop"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[4px] bg-white px-4 text-[13px] font-medium !text-[#111111] no-underline transition-colors hover:bg-[#f3f4f6] hover:!text-[#111111]"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-white px-5 text-[13px] font-medium !text-[#111111] no-underline transition-all duration-200 hover:bg-[#f3f4f6] hover:!text-[#111111]"
             >
               Shop Skincare
             </Link>

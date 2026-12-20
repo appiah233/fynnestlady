@@ -28,7 +28,9 @@ export default function RootLayout({
   return (
     <AuthProvider>
       <html lang="en-GH" className={outfit.variable}>
-        <body className="flex min-h-[100vh] flex-col bg-white font-sans text-[#111111] antialiased">
+        <body
+          className={`${outfit.className} flex min-h-[100vh] flex-col bg-white font-sans text-[#111111] antialiased`}
+        >
           <a className="skip-link" href="#main-content">
             Skip to main content
           </a>

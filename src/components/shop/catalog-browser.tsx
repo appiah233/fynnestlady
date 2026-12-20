@@ -495,46 +495,79 @@ export function CatalogBrowser({
 
   return (
     <div className="bg-white">
-      {/* Full-Width Light Architectural Banner */}
-      <section className="flex min-h-[240px] items-center bg-gradient-to-r from-[#eef1f5] via-[#f7f8fa] to-[#eaedf2] sm:min-h-[270px]">
-        <div className="container-page py-8 sm:py-10">
-          <div className="grid items-center gap-6 md:grid-cols-12">
-            <div className="space-y-3.5 md:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white/90 py-1 pl-1.5 pr-3.5 shadow-xs">
-                <div className="relative h-7 w-7 overflow-hidden rounded-full bg-white">
-                  <Image
-                    src="/brand/fynnestlady-logo.jpeg"
-                    alt="Fynnestlady Skincare logo"
-                    fill
-                    sizes="28px"
-                    className="object-contain p-0.5"
-                  />
-                </div>
-                <span className="text-[12px] font-medium text-[#7c184a]">
-                  You&rsquo;re the Fynnest&hellip;Be it.
-                </span>
-              </div>
+      {/* Full-Bleed High-Resolution Luxury Editorial Hero Banner */}
+      <section className="relative flex min-h-[340px] items-center overflow-hidden bg-[#f2f0ec] sm:min-h-[390px] lg:min-h-[430px]">
+        <Image
+          src="/images/hero-banner-luxury.jpg"
+          alt="Fynnestlady Skincare radiant editorial campaign"
+          fill
+          priority
+          quality={95}
+          sizes="100vw"
+          className="object-cover object-[72%_18%] sm:object-[78%_16%] lg:object-[100%_14%]"
+        />
+        {/* Subtle directional scrim for guaranteed WCAG contrast on left copy */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#f7f5f2]/95 via-[#f7f5f2]/75 to-transparent sm:via-[#f7f5f2]/55 lg:from-[#f7f5f2]/85 lg:via-[#f7f5f2]/35 lg:to-transparent"
+        />
 
-              <h1 className="m-0 text-[32px] font-semibold leading-[1.12] tracking-tight text-[#111111] sm:text-[42px]">
+        <div className="container-page relative z-10 py-10 sm:py-12 lg:py-14">
+          <div className="max-w-[580px] space-y-5">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-black/10 bg-white/85 py-1.5 pl-1.5 pr-4 shadow-xs backdrop-blur-md">
+              <div className="relative h-7 w-7 overflow-hidden rounded-full bg-white">
+                <Image
+                  src="/brand/fynnestlady-logo.jpeg"
+                  alt="Fynnestlady Skincare logo"
+                  fill
+                  sizes="28px"
+                  className="object-contain p-0.5"
+                />
+              </div>
+              <span className="text-[12px] font-medium tracking-[0.01em] text-[#7c184a]">
+                You&rsquo;re the Fynnest&hellip;Be it.
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              <h1 className="m-0 text-[34px] font-semibold leading-[1.06] tracking-[-0.025em] text-[#111111] sm:text-[46px] lg:text-[52px]">
                 {heading}
               </h1>
-
-              <p className="m-0 max-w-[480px] text-[15px] leading-relaxed text-[#333333]">
+              <p className="m-0 max-w-[500px] text-[15px] font-normal leading-relaxed text-[#2d2d2d] sm:text-[16px]">
                 {subtitle}
               </p>
             </div>
 
-            <div className="hidden md:col-span-5 md:block">
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#e7eaef]">
-                <Image
-                  src="/images/campaign-hero.png"
-                  alt="Fynnestlady Skincare radiant complexion"
-                  fill
-                  priority
-                  sizes="(max-width: 1023px) 40vw, 38vw"
-                  className="object-cover object-center"
-                />
-              </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a
+                href="#catalog-grid"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-[14px] font-medium !text-white no-underline shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#7c184a] hover:!text-white"
+              >
+                <span>Shop Collection</span>
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <Link
+                href="/contact?topic=skincare-routine"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-black/15 bg-white/85 px-6 text-[14px] font-medium !text-[#111111] no-underline backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#111111] hover:bg-white"
+              >
+                <MessageCircle className="h-4 w-4 text-[#7c184a]" aria-hidden="true" />
+                <span>Skincare Consultation</span>
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-[12px] font-medium text-[#444444]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#7c184a]" aria-hidden="true" />
+                {products.length} Verified Formulations
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#8a651c]" aria-hidden="true" />
+                Nationwide Ghana Delivery
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#111111]" aria-hidden="true" />
+                12 Years Experience
+              </span>
             </div>
           </div>
         </div>
@@ -768,7 +801,7 @@ export function CatalogBrowser({
           )}
 
           {/* Right Product Grid */}
-          <div className="min-w-0">
+          <div id="catalog-grid" className="min-w-0 scroll-mt-24">
             <p
               className="mb-4 mt-0 text-[15px] font-medium text-[#111111]"
               role="status"
