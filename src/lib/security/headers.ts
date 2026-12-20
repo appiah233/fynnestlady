@@ -10,13 +10,13 @@ export function buildContentSecurityPolicy(): string {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    // Allow Next.js runtime, Clerk auth SDK, and Cloudflare Turnstile
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.fynnestlady.com",
+    // Allow Next.js runtime, Clerk auth SDK (dev & prod), and Cloudflare Turnstile
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.fynnestlady.vercel.app https://clerk.fynnestlady.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co https://*.clerk.accounts.dev https://*.clerk.com https://api.clerk.com",
-    "frame-src 'self' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com",
+    "connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co https://*.clerk.accounts.dev https://*.clerk.com https://api.clerk.com https://clerk.fynnestlady.vercel.app https://clerk.fynnestlady.com",
+    "frame-src 'self' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.fynnestlady.vercel.app https://clerk.fynnestlady.com",
     "worker-src 'self' blob:",
     "upgrade-insecure-requests",
   ];
