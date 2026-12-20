@@ -169,16 +169,15 @@ Dependencies: Independent security review, protected dev integration, and separa
 Conflicts checked: Open storefront PR #67 does not modify the framework config, dependency manifests, or security tests.
 Status: Implemented on a feature branch for draft review only.
 
-## 2026-12-20 — Dexta — Admin preview build repair
+## 2026-12-20 — Dexta — Issue #72 / PR #73 dev merge race
 
-Task ID: PR #67 / issue #65
-Branch: feature/65-modern-storefront-and-admin
-Role: Implementation
-Objective: Restore a buildable admin preview after merging the storefront security baseline.
-Business outcome: Restore the review environment without loosening access or browser protections, per the Building Memo.
-Scope: Deduplicate the Next.js header configuration; keep the existing shared policy and test the admin entry.
-Non-goals: Production promotion, administrator permissions, data persistence changes, or Cloudflare configuration.
-Files expected: next.config.ts, header and HTTP regression tests, coordination records.
-Dependencies: Existing PR #67 and its review gates; authorized Clerk account for deployed signed-in verification.
-Conflicts checked: Vercel build for b48a45d reports duplicate headers configuration following the dev merge. No change to #71 or permanent branches.
+Branch: fix/72-bot-merge-unstable-race
+Role: Implementation verification
+Objective: Let the existing trusted dev controller proceed when GitHub's aggregate state is unstable but all explicit gates pass.
+Business outcome: Restore protected development merging without weakening release safeguards, per the Building Memo.
+Scope: Merge eligibility, regression tests, and correcting the PR base from main to dev.
+Non-goals: Live merge, branch-protection edits, review or evidence waivers, deployment, and changes to workflows or credentials.
+Files expected: scripts/bot-core.mjs, tests/bot-core.test.mjs, coordination records.
+Dependencies: ADR-011, ADR-014, independent exact-head approval and branch protection. The current controller loads from trusted dev.
+Conflicts checked: Existing branch is one commit ahead of dev; changes are isolated to bot controls and tests.
 Status: In progress.
