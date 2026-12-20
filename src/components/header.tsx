@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Menu,
   Search,
-  ShoppingBag,
+  ShoppingCart,
   ShieldCheck,
   User,
   X,
@@ -39,18 +39,16 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full shadow-sm">
-      {/* Top utility bar */}
-      <div className="border-b border-white/10 bg-[#1f1d1c] text-xs text-white/80">
-        <div className="container-page flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-          <p className="m-0 font-semibold tracking-wide text-white/90">
-            Fynnestlady Skincare{" "}
-            <span className="text-white/40" aria-hidden="true">
+    <header className="sticky top-0 z-40 w-full">
+      {/* Exact 40px Top Utility Bar */}
+      <div className="h-10 bg-[#222222] text-[12px] text-white/80">
+        <div className="container-page flex h-full items-center justify-between gap-4">
+          <p className="m-0 flex items-center gap-2 truncate font-medium text-white/90">
+            <span>Fynnestlady Home</span>
+            <span className="text-white/35" aria-hidden="true">
               |
-            </span>{" "}
-            <span className="font-normal text-white/75">
-              12 Years of Experience
             </span>
+            <span className="font-normal text-white/75">Skincare Care</span>
           </p>
 
           <p className="m-0 hidden text-white/75 md:block">
@@ -58,7 +56,7 @@ export function Header() {
             formulations
           </p>
 
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-4">
             <Link
               href="/contact"
               className="text-white/80 no-underline transition-colors hover:text-white"
@@ -69,34 +67,37 @@ export function Header() {
               href="/admin"
               className="inline-flex items-center gap-1 text-white/80 no-underline transition-colors hover:text-white"
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#d9b061]" aria-hidden="true" />
+              <ShieldCheck
+                className="h-3.5 w-3.5 text-[#d9b061]"
+                aria-hidden="true"
+              />
               <span>Admin</span>
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Main dark navbar */}
-      <div className="border-b border-white/10 bg-[#0d0c0c] text-white">
-        <div className="container-page flex h-16 items-center justify-between gap-4">
-          {/* Left: Brand emblem + wordmark */}
+      {/* Exact 80px Jet-Black Main Navbar */}
+      <div className="h-20 bg-[#000000] text-white">
+        <div className="container-page flex h-full items-center justify-between gap-4">
+          {/* Left: Brand emblem pill + Outfit wordmark */}
           <Link
             href="/"
             aria-label="Fynnestlady Skincare home"
             className="inline-flex min-h-11 shrink-0 items-center gap-2.5 no-underline hover:text-white"
           >
-            <span className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5 shadow-sm">
-              <Logo width={40} height={40} />
+            <span className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white p-0.5">
+              <Logo width={36} height={36} />
             </span>
-            <span className="font-display text-lg font-bold tracking-tight text-white sm:text-xl">
+            <span className="text-[22px] font-semibold tracking-tight text-white">
               Fynnestlady
             </span>
           </Link>
 
-          {/* Center: Horizontal category navigation (desktop) */}
+          {/* Center: Clean white category navigation (desktop) */}
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-1 lg:flex"
+            className="hidden items-center gap-6 lg:flex xl:gap-7"
           >
             {NAV_LINKS.map((link) => {
               const active = isActivePath(link.href);
@@ -106,10 +107,10 @@ export function Header() {
                   href={link.href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "inline-flex min-h-11 items-center rounded-md px-3 text-[0.82rem] font-semibold no-underline transition-colors",
+                    "inline-flex min-h-11 items-center text-[14px] font-medium no-underline transition-colors",
                     active
-                      ? "bg-white/12 text-white"
-                      : "text-white/80 hover:bg-white/8 hover:text-white",
+                      ? "text-white underline decoration-2 underline-offset-8"
+                      : "text-white hover:text-white/75",
                   ].join(" ")}
                 >
                   {link.label}
@@ -118,26 +119,29 @@ export function Header() {
             })}
           </nav>
 
-          {/* Right: Search, Cart, Account, Mobile Menu */}
-          <div className="flex items-center gap-1 sm:gap-1.5">
+          {/* Right: Crisp outline icons */}
+          <div className="flex items-center gap-1 sm:gap-2">
             <Link
               href="/shop#catalog-search"
               aria-label="Search skincare products"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/85 no-underline transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75"
             >
-              <Search className="h-5 w-5" aria-hidden="true" />
+              <Search className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
             </Link>
 
             <Link
               href="/cart"
               aria-current={pathname === "/cart" ? "page" : undefined}
               aria-label={`Cart (${itemCount} ${itemCount === 1 ? "item" : "items"})`}
-              className="relative inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-white/85 no-underline transition-colors hover:bg-white/10 hover:text-white"
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75"
             >
-              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+              <ShoppingCart
+                className="h-5 w-5 stroke-[1.75]"
+                aria-hidden="true"
+              />
               {itemCount > 0 && (
                 <span
-                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-bold text-white"
+                  className="absolute top-1.5 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white"
                   aria-live="polite"
                 >
                   {itemCount}
@@ -151,10 +155,9 @@ export function Header() {
                   <Link
                     href="/sign-in"
                     aria-label="Sign in"
-                    className="inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-white/85 no-underline transition-colors hover:bg-white/10 hover:text-white"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75"
                   >
-                    <User className="h-5 w-5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Sign In</span>
+                    <User className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
                   </Link>
                 </Show>
                 <Show when="signed-in">
@@ -167,10 +170,9 @@ export function Header() {
               <Link
                 href="/sign-in"
                 aria-label="Sign in"
-                className="inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-white/85 no-underline transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75"
               >
-                <User className="h-5 w-5" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign In</span>
+                <User className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
               </Link>
             )}
 
@@ -179,13 +181,15 @@ export function Header() {
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
-              aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+              aria-label={
+                mobileOpen ? "Close navigation menu" : "Open navigation menu"
+              }
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:text-white/75 lg:hidden"
             >
               {mobileOpen ? (
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
               ) : (
-                <Menu className="h-5 w-5" aria-hidden="true" />
+                <Menu className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -196,7 +200,7 @@ export function Header() {
           <nav
             id="mobile-nav-drawer"
             aria-label="Mobile navigation"
-            className="border-t border-white/10 bg-[#141312] lg:hidden"
+            className="border-t border-white/10 bg-[#111111] lg:hidden"
           >
             <div className="container-page flex flex-col py-3">
               {NAV_LINKS.map((link) => {
@@ -208,10 +212,10 @@ export function Header() {
                     onClick={() => setMobileOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={[
-                      "flex min-h-11 items-center rounded-md px-3 text-sm font-semibold no-underline transition-colors",
+                      "flex min-h-11 items-center px-2 text-[14px] font-medium no-underline transition-colors",
                       active
-                        ? "bg-white/12 text-white"
-                        : "text-white/85 hover:bg-white/8 hover:text-white",
+                        ? "text-white underline underline-offset-4"
+                        : "text-white/85 hover:text-white",
                     ].join(" ")}
                   >
                     {link.label}
@@ -221,7 +225,7 @@ export function Header() {
               <Link
                 href="/admin"
                 onClick={() => setMobileOpen(false)}
-                className="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-[#e6c37d] no-underline transition-colors hover:bg-white/8 hover:text-white"
+                className="flex min-h-11 items-center gap-2 px-2 text-[14px] font-medium text-[#d9b061] no-underline transition-colors hover:text-white"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 <span>Store Admin</span>

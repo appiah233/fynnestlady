@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ShoppingBag } from "lucide-react";
+import { Check, ChevronRight, Sparkles } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
 import { CONCERN_LABELS, type Product } from "@/lib/data/products";
 import { formatPrice } from "@/lib/utils";
@@ -22,7 +22,7 @@ const BADGE_STYLES: Record<
   },
   limited: {
     label: "Limited",
-    className: "bg-[#29221e] text-white",
+    className: "bg-[#111111] text-white",
   },
 };
 
@@ -41,13 +41,15 @@ export function ProductCard({ product }: { product: Product }) {
   const displayPrice =
     typeof rawPrice === "number" ? formatPrice(rawPrice) : null;
 
-  const sizesLabel =
+  const sizeLabel =
     product.variants?.length > 1
       ? product.variants.map((v) => v.size).join(" / ")
       : defaultVariant?.size;
 
-  const topIngredients = (product.keyIngredients ?? []).slice(0, 2).join(", ");
-  const specLine = [sizesLabel, topIngredients].filter(Boolean).join(" • ");
+  const keyHighlights =
+    (product.keyIngredients ?? []).slice(0, 3).join(", ") ||
+    product.subtitle ||
+    "Verified Fynnestlady formulation";
 
   const imageSrc =
     (product as { imageUrl?: string | null }).imageUrl || product.image || null;
@@ -62,10 +64,10 @@ export function ProductCard({ product }: { product: Product }) {
       : "In Stock";
 
   const stockDotClass = isOutOfStock
-    ? "bg-danger"
+    ? "bg-[#a12535]"
     : isLowStock
-      ? "bg-accent"
-      : "bg-success";
+      ? "bg-[#8a651c]"
+      : "bg-[#286747]";
 
   const primaryConcern = product.concerns?.[0]
     ? CONCERN_LABELS[product.concerns[0]] ?? product.concerns[0]
@@ -82,139 +84,141 @@ export function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-hairline bg-surface-panel transition-all duration-200 hover:border-[#c8bbb0] hover:shadow-md">
-      {/* Light-neutral square image stage */}
+    <article className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-[#eeeeee] bg-white transition-shadow duration-200 hover:shadow-md">
+      {/* Image stage (item-container) */}
       <Link
         href={`/shop/${product.slug}`}
         aria-label={`View ${product.name}`}
-        className="relative block aspect-square w-full overflow-hidden bg-[#f4f3f1] no-underline"
+        className="relative block aspect-square w-full overflow-hidden bg-[#f3f4f6] no-underline"
       >
         {imageSrc ? (
           <Image
             src={imageSrc}
             alt={product.name}
             fill
-            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
+            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 50vw, 33vw"
             className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
           <div
-            className="flex h-full w-full items-center justify-center p-6 text-center text-caption text-ink-muted"
+            className="flex h-full w-full items-center justify-center p-6 text-center text-[12px] text-[#666666]"
             aria-hidden="true"
           >
             <span>Verified image pending</span>
           </div>
         )}
 
+        {/* Top-left badge */}
         {badgeMeta && (
           <span
             className={[
-              "absolute top-2.5 left-2.5 rounded-full px-2.5 py-1 text-[0.68rem] font-bold tracking-wide shadow-sm",
+              "absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
               badgeMeta.className,
             ].join(" ")}
           >
             {badgeMeta.label}
           </span>
         )}
+
+        {/* Bottom-left crisp white status chip (real data only) */}
+        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-[4px] bg-white/95 px-2 py-0.5 text-[12px] font-medium text-[#111111] shadow-xs">
+          <span
+            className={["h-2 w-2 rounded-full", stockDotClass].join(" ")}
+            aria-hidden="true"
+          />
+          <span>{stockLabel}</span>
+          {sizeLabel && (
+            <>
+              <span className="text-[#999999]" aria-hidden="true">
+                &bull;
+              </span>
+              <span className="text-[#555555]">{sizeLabel}</span>
+            </>
+          )}
+        </span>
       </Link>
 
-      {/* Card body */}
-      <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
-        <div className="space-y-1.5">
-          {/* Status + category meta row (real data only) */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] text-ink-muted">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-              <span
-                className={["h-2 w-2 rounded-full", stockDotClass].join(" ")}
-                aria-hidden="true"
-              />
-              {stockLabel}
-            </span>
-            {product.category && (
-              <>
-                <span aria-hidden="true">&bull;</span>
-                <span className="font-semibold text-primary">
-                  {product.category}
-                </span>
-              </>
-            )}
-          </div>
+      {/* Content (item-content) */}
+      <div className="flex flex-1 flex-col gap-2 p-3.5">
+        <h3 className="m-0 line-clamp-2 text-[15px] font-medium leading-[1.35] text-[#111111]">
+          <Link
+            href={`/shop/${product.slug}`}
+            className="no-underline transition-colors hover:text-[#7c184a]"
+          >
+            {product.name}
+          </Link>
+        </h3>
 
-          {/* Product title */}
-          <h3 className="m-0 line-clamp-2 text-[0.95rem] font-bold leading-snug text-ink sm:text-base">
-            <Link
-              href={`/shop/${product.slug}`}
-              className="no-underline transition-colors hover:text-primary"
-            >
-              {product.name}
-            </Link>
-          </h3>
-
-          {/* 1-line highlight/spec with subtle bottom border */}
-          <p className="m-0 truncate border-b border-hairline pb-2.5 text-[0.76rem] text-ink-muted">
-            {specLine || product.subtitle || "Verified Fynnestlady skincare"}
+        {/* Spec highlight row with circular dark icon */}
+        <div className="flex items-center gap-1.5">
+          <span
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white"
+            aria-hidden="true"
+          >
+            <Sparkles className="h-2.5 w-2.5" />
+          </span>
+          <p className="m-0 truncate text-[12px] text-[#666666]">
+            {keyHighlights}
           </p>
         </div>
 
-        <div className="space-y-2.5 pt-0.5">
-          {/* Price row */}
-          <div className="flex flex-wrap items-baseline gap-2">
-            {displayPrice ? (
+        {/* Price row */}
+        <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
+          {displayPrice ? (
+            <>
+              <p className="m-0 text-[18px] font-semibold tracking-tight text-[#111111]">
+                {displayPrice}
+              </p>
+              {product.compareAtPrice &&
+                product.compareAtPrice > product.price && (
+                  <span className="text-[13px] text-[#999999] line-through">
+                    {formatPrice(product.compareAtPrice)}
+                  </span>
+                )}
+            </>
+          ) : (
+            <span className="text-[13px] text-[#666666]">Price pending</span>
+          )}
+        </div>
+
+        {/* Category / Concern rank pill */}
+        {(product.category || primaryConcern) && (
+          <Link
+            href={`/shop?category=${encodeURIComponent(product.category)}`}
+            className="inline-flex w-fit items-center gap-1 rounded-[6px] border border-[#f1dfc5] bg-[#fffaf2] px-2 py-0.5 text-[11px] font-medium text-[#9a5f14] no-underline transition-colors hover:border-[#8a651c] hover:text-[#7c184a]"
+          >
+            <span>
+              {[product.category, primaryConcern].filter(Boolean).join(" • ")}
+            </span>
+            <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+          </Link>
+        )}
+
+        {/* Bottom action bar */}
+        <div className="mt-auto flex items-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={handleQuickAdd}
+            disabled={isOutOfStock}
+            aria-live="polite"
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#111111] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#7c184a] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {added ? (
               <>
-                <p className="m-0 text-base font-bold text-ink sm:text-lg">
-                  {product.variants?.length > 1 ? `From ${displayPrice}` : displayPrice}
-                </p>
-                {product.compareAtPrice &&
-                  product.compareAtPrice > product.price && (
-                    <span className="text-caption text-ink-muted line-through">
-                      {formatPrice(product.compareAtPrice)}
-                    </span>
-                  )}
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Added</span>
               </>
             ) : (
-              <span className="text-caption text-ink-muted">Price pending</span>
+              <span>{isOutOfStock ? "Out of Stock" : "Add to Bag"}</span>
             )}
-          </div>
+          </button>
 
-          {/* Concern pill + action row */}
-          <div className="flex flex-col gap-2">
-            {primaryConcern && (
-              <div>
-                <span className="inline-block rounded-full bg-surface-muted px-2.5 py-0.5 text-[0.7rem] font-semibold text-ink-muted">
-                  {primaryConcern}
-                </span>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleQuickAdd}
-                disabled={isOutOfStock}
-                aria-live="polite"
-                className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-[0.78rem] font-bold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {added ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Added ✓</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isOutOfStock ? "Out of Stock" : "Add to Bag"}</span>
-                  </>
-                )}
-              </button>
-
-              <Link
-                href={`/shop/${product.slug}`}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-hairline px-2.5 py-2 text-[0.76rem] font-bold text-ink no-underline transition-colors hover:border-primary hover:text-primary"
-              >
-                Details
-              </Link>
-            </div>
-          </div>
+          <Link
+            href={`/shop/${product.slug}`}
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#dddddd] px-3.5 text-[13px] font-medium text-[#111111] no-underline transition-colors hover:border-[#111111] hover:text-[#111111]"
+          >
+            Details
+          </Link>
         </div>
       </div>
     </article>

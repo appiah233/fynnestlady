@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { Outfit } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
 import { CartProvider } from "@/components/cart-provider";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-outfit",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Fynnestlady Skincare",
@@ -19,8 +27,8 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <AuthProvider>
-      <html lang="en-GH">
-        <body className="min-h-[100vh] flex flex-col">
+      <html lang="en-GH" className={outfit.variable}>
+        <body className="flex min-h-[100vh] flex-col bg-white font-sans text-[#111111] antialiased">
           <a className="skip-link" href="#main-content">
             Skip to main content
           </a>
@@ -28,14 +36,14 @@ export default function RootLayout({
             <Suspense
               fallback={
                 <div
-                  className="min-h-[85px] border-b border-[var(--border)] bg-[var(--surface)]"
+                  className="min-h-[120px] bg-black"
                   aria-hidden="true"
                 />
               }
             >
               <Header />
             </Suspense>
-            <main id="main-content" tabIndex={-1} className="flex-1">
+            <main id="main-content" tabIndex={-1} className="flex-1 bg-white">
               {children}
             </main>
             <Footer />

@@ -2,12 +2,12 @@
 
 :root {
   color-scheme: light;
-  --background: #fcfaf7;
-  --foreground: #29221e;
-  --surface: #fffefa;
-  --surface-muted: #f5efe8;
-  --border: #d9d0c7;
-  --muted-foreground: #655b54;
+  --background: #ffffff;
+  --foreground: #111111;
+  --surface: #ffffff;
+  --surface-muted: #f3f4f6;
+  --border: #eeeeee;
+  --muted-foreground: #666666;
   --primary: #7c184a;
   --primary-foreground: #ffffff;
   --accent: #8a651c;
@@ -18,11 +18,11 @@
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.9rem;
-  --shadow-raised: 0 0.4rem 1.5rem rgb(41 34 30 / 8%);
-  --container: 80rem;
-  --gutter: clamp(1rem, 4vw, 3rem);
-  --font-body: Arial, Helvetica, sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
+  --shadow-raised: 0 0.4rem 1.5rem rgb(17 17 17 / 8%);
+  --container: 82rem;
+  --gutter: clamp(1rem, 3vw, 2.5rem);
+  --font-body: var(--font-outfit), "Outfit", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: var(--font-outfit), "Outfit", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 @theme inline {
@@ -138,16 +138,16 @@ a:hover { color: var(--primary); }
   --primary-hover: #5b1136;
   --primary-soft: #f7eaf0;
   --accent-hover: #6f5215;
-  --accent-soft: #fbf6ec;
+  --accent-soft: #fffaf2;
   --surface-panel: #ffffff;
-  --surface-raised: #fffefa;
-  --hairline: #e2d8ce;
-  --border-strong: #b9aead;
-  --ink: #29221e;
-  --ink-muted: #524841;
-  --shadow-sm: 0 1px 3px 0 rgb(41 34 30 / 0.06), 0 1px 2px 0 rgb(41 34 30 / 0.04);
-  --shadow-md: 0 4px 16px 0 rgb(41 34 30 / 0.06), 0 2px 6px 0 rgb(41 34 30 / 0.04);
-  --shadow-lg: 0 20px 48px 0 rgb(41 34 30 / 0.09);
+  --surface-raised: #ffffff;
+  --hairline: #eeeeee;
+  --border-strong: #cccccc;
+  --ink: #111111;
+  --ink-muted: #666666;
+  --shadow-sm: 0 1px 3px 0 rgb(17 17 17 / 0.05), 0 1px 2px 0 rgb(17 17 17 / 0.03);
+  --shadow-md: 0 4px 16px 0 rgb(17 17 17 / 0.06), 0 2px 6px 0 rgb(17 17 17 / 0.04);
+  --shadow-lg: 0 20px 48px 0 rgb(17 17 17 / 0.09);
   --radius-xl: 1.2rem;
   --radius-full: 100vmax;
 }

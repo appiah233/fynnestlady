@@ -5,9 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowUpDown,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   MessageCircle,
-  RotateCcw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -26,8 +27,8 @@ type SortOption = "featured" | "newest" | "price-asc" | "price-desc" | "name-asc
 
 const BASE_CATEGORIES = ["Body Care", "Moisturisers", "Cleansers", "Treatments"];
 
-const SKIN_TYPES: Array<{ value: SkinType | ""; label: string }> = [
-  { value: "", label: "All Skin Types" },
+const SKIN_TYPE_OPTIONS: Array<{ value: SkinType; label: string }> = [
+  { value: "all", label: "All Skin Types" },
   { value: "dry", label: "Dry" },
   { value: "oily", label: "Oily" },
   { value: "combination", label: "Combination" },
@@ -54,22 +55,39 @@ export function CatalogBrowser({
   showBreadcrumb = true,
 }: CatalogBrowserProps) {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [selectedConcern, setSelectedConcern] = useState<string>(initialConcern);
-  const [selectedSkinType, setSelectedSkinType] = useState<SkinType | "">("");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    initialCategory ? [initialCategory] : []
+  );
+  const [selectedConcerns, setSelectedConcerns] = useState<string[]>(
+    initialConcern ? [initialConcern] : []
+  );
+  const [selectedSkinTypes, setSelectedSkinTypes] = useState<SkinType[]>([]);
   const [minPriceGhs, setMinPriceGhs] = useState("");
   const [maxPriceGhs, setMaxPriceGhs] = useState("");
   const [sort, setSort] = useState<SortOption>("featured");
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  // Keep state in sync when header navigation updates URL query params
+  // Accordion open states (borderless Oraimo sidebar)
+  const [openSections, setOpenSections] = useState({
+    search: true,
+    price: true,
+    category: true,
+    concern: true,
+    skinType: true,
+  });
+
+  const toggleSection = (key: keyof typeof openSections) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Sync URL filter props when navigating between categories
   useEffect(() => {
-    setSelectedCategory(initialCategory);
+    setSelectedCategories(initialCategory ? [initialCategory] : []);
   }, [initialCategory]);
 
   useEffect(() => {
-    setSelectedConcern(initialConcern);
+    setSelectedConcerns(initialConcern ? [initialConcern] : []);
   }, [initialConcern]);
 
   useEffect(() => {
@@ -95,6 +113,26 @@ export function CatalogBrowser({
     [ProductConcern, string]
   >;
 
+  const toggleCategory = (cat: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const toggleConcern = (concern: string) => {
+    setSelectedConcerns((prev) =>
+      prev.includes(concern)
+        ? prev.filter((c) => c !== concern)
+        : [...prev, concern]
+    );
+  };
+
+  const toggleSkinType = (st: SkinType) => {
+    setSelectedSkinTypes((prev) =>
+      prev.includes(st) ? prev.filter((s) => s !== st) : [...prev, st]
+    );
+  };
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const parsedMin = minPriceGhs.trim() !== "" ? Number(minPriceGhs) : null;
   const parsedMax = maxPriceGhs.trim() !== "" ? Number(maxPriceGhs) : null;
@@ -119,20 +157,21 @@ export function CatalogBrowser({
       });
     }
 
-    if (selectedCategory) {
-      list = list.filter((p) => p.category === selectedCategory);
+    if (selectedCategories.length > 0) {
+      list = list.filter((p) => selectedCategories.includes(p.category));
     }
 
-    if (selectedConcern) {
+    if (selectedConcerns.length > 0) {
       list = list.filter((p) =>
-        p.concerns.includes(selectedConcern as ProductConcern)
+        selectedConcerns.some((c) => p.concerns.includes(c as ProductConcern))
       );
     }
 
-    if (selectedSkinType) {
-      list = list.filter(
-        (p) =>
-          p.skinTypes.includes(selectedSkinType) || p.skinTypes.includes("all")
+    if (selectedSkinTypes.length > 0) {
+      list = list.filter((p) =>
+        selectedSkinTypes.some(
+          (st) => p.skinTypes.includes(st) || p.skinTypes.includes("all")
+        )
       );
     }
 
@@ -160,73 +199,26 @@ export function CatalogBrowser({
   }, [
     products,
     normalizedQuery,
-    selectedCategory,
-    selectedConcern,
-    selectedSkinType,
+    selectedCategories,
+    selectedConcerns,
+    selectedSkinTypes,
     parsedMin,
     parsedMax,
     sort,
   ]);
 
-  const activeFilters: Array<{ key: string; label: string; onClear: () => void }> =
-    [
-      ...(normalizedQuery
-        ? [
-            {
-              key: "q",
-              label: `Search: "${searchQuery.trim()}"`,
-              onClear: () => setSearchQuery(""),
-            },
-          ]
-        : []),
-      ...(selectedCategory
-        ? [
-            {
-              key: "category",
-              label: selectedCategory,
-              onClear: () => setSelectedCategory(""),
-            },
-          ]
-        : []),
-      ...(selectedConcern
-        ? [
-            {
-              key: "concern",
-              label:
-                CONCERN_LABELS[selectedConcern as ProductConcern] ??
-                selectedConcern,
-              onClear: () => setSelectedConcern(""),
-            },
-          ]
-        : []),
-      ...(selectedSkinType
-        ? [
-            {
-              key: "skinType",
-              label: `Skin: ${selectedSkinType.charAt(0).toUpperCase() + selectedSkinType.slice(1)}`,
-              onClear: () => setSelectedSkinType(""),
-            },
-          ]
-        : []),
-      ...(minPriceGhs || maxPriceGhs
-        ? [
-            {
-              key: "price",
-              label: `GH₵${minPriceGhs || "0"} – ${maxPriceGhs ? `GH₵${maxPriceGhs}` : "Any"}`,
-              onClear: () => {
-                setMinPriceGhs("");
-                setMaxPriceGhs("");
-              },
-            },
-          ]
-        : []),
-    ];
+  const activeFilterCount =
+    (normalizedQuery ? 1 : 0) +
+    selectedCategories.length +
+    selectedConcerns.length +
+    selectedSkinTypes.length +
+    (minPriceGhs || maxPriceGhs ? 1 : 0);
 
   const resetAllFilters = () => {
     setSearchQuery("");
-    setSelectedCategory("");
-    setSelectedConcern("");
-    setSelectedSkinType("");
+    setSelectedCategories([]);
+    setSelectedConcerns([]);
+    setSelectedSkinTypes([]);
     setMinPriceGhs("");
     setMaxPriceGhs("");
     setSort("featured");
@@ -236,277 +228,310 @@ export function CatalogBrowser({
     setSort((prev) => (prev === "price-asc" ? "price-desc" : "price-asc"));
   };
 
-  const resultsLabel = selectedCategory
-    ? selectedCategory
-    : selectedConcern
-      ? CONCERN_LABELS[selectedConcern as ProductConcern] ?? heading
-      : heading;
+  const resultsLabel =
+    selectedCategories.length === 1 ? selectedCategories[0] : heading;
 
-  const filterSidebarContent = (
-    <div className="space-y-6">
-      {/* Search box */}
-      <search className="space-y-2">
-        <label
-          htmlFor="catalog-search"
-          className="block text-caption font-bold uppercase tracking-wider text-ink"
+  const sidebarContent = (
+    <div className="text-[#111111]">
+      {/* 1. Search */}
+      <div className="mb-5 border-b border-[#eeeeee] pb-5">
+        <button
+          type="button"
+          onClick={() => toggleSection("search")}
+          aria-expanded={openSections.search}
+          className="flex w-full items-center justify-between text-[15px] font-medium text-[#111111]"
         >
-          Search Collection
-        </label>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
-            aria-hidden="true"
-          />
-          <input
-            id="catalog-search"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products, ingredients…"
-            className="ui-field__input min-h-11 !pl-9 !pr-9 text-sm"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+          <span>Search</span>
+          {openSections.search ? (
+            <ChevronUp className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[#666666]" aria-hidden="true" />
           )}
-        </div>
-      </search>
+        </button>
 
-      {/* Shop by Price */}
-      <div className="space-y-3 border-t border-hairline pt-5">
-        <div className="flex items-center justify-between">
-          <h2 className="m-0 text-caption font-bold uppercase tracking-wider text-ink">
-            Shop by Price (GH₵)
-          </h2>
-          {(minPriceGhs || maxPriceGhs) && (
+        {openSections.search && (
+          <search className="mt-3">
+            <label htmlFor="catalog-search" className="sr-only">
+              Search products, ingredients, or benefits
+            </label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#888888]"
+                aria-hidden="true"
+              />
+              <input
+                id="catalog-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search skincare…"
+                className="h-10 w-full rounded-[6px] border border-[#dddddd] bg-white !pl-9 !pr-8 text-[14px] text-[#111111] placeholder:text-[#999999] focus:border-[#111111] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#888888] hover:text-[#111111]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </search>
+        )}
+      </div>
+
+      {/* 2. Shop by Price */}
+      <div className="mb-5 border-b border-[#eeeeee] pb-5">
+        <button
+          type="button"
+          onClick={() => toggleSection("price")}
+          aria-expanded={openSections.price}
+          className="flex w-full items-center justify-between text-[15px] font-medium text-[#111111]"
+        >
+          <span>Shop by Price</span>
+          {openSections.price ? (
+            <ChevronUp className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSections.price && (
+          <div className="mt-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="price-min-input" className="sr-only">
+                Minimum price in Ghana cedis
+              </label>
+              <input
+                id="price-min-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={minPriceGhs}
+                onChange={(e) => setMinPriceGhs(e.target.value)}
+                placeholder="Min 0"
+                className="h-10 w-full rounded-[6px] border border-[#dddddd] bg-white px-3 text-[14px] text-[#111111] placeholder:text-[#999999] focus:border-[#111111] focus:outline-none"
+              />
+              <span className="text-[#999999]" aria-hidden="true">
+                –
+              </span>
+              <label htmlFor="price-max-input" className="sr-only">
+                Maximum price in Ghana cedis
+              </label>
+              <input
+                id="price-max-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={maxPriceGhs}
+                onChange={(e) => setMaxPriceGhs(e.target.value)}
+                placeholder="Max 500"
+                className="h-10 w-full rounded-[6px] border border-[#dddddd] bg-white px-3 text-[14px] text-[#111111] placeholder:text-[#999999] focus:border-[#111111] focus:outline-none"
+              />
+            </div>
             <button
               type="button"
               onClick={() => {
                 setMinPriceGhs("");
                 setMaxPriceGhs("");
               }}
-              className="text-caption font-bold text-primary hover:underline"
+              className="mt-3 text-[13px] font-normal text-[#111111] underline underline-offset-2 hover:text-[#7c184a]"
             >
               Clear
             </button>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor="price-min-input" className="sr-only">
-              Minimum price in Ghana cedis
-            </label>
-            <input
-              id="price-min-input"
-              type="number"
-              min={0}
-              inputMode="numeric"
-              value={minPriceGhs}
-              onChange={(e) => setMinPriceGhs(e.target.value)}
-              placeholder="Min"
-              className="ui-field__input min-h-10 px-2.5 py-1.5 text-sm"
-            />
           </div>
-          <div>
-            <label htmlFor="price-max-input" className="sr-only">
-              Maximum price in Ghana cedis
-            </label>
-            <input
-              id="price-max-input"
-              type="number"
-              min={0}
-              inputMode="numeric"
-              value={maxPriceGhs}
-              onChange={(e) => setMaxPriceGhs(e.target.value)}
-              placeholder="Max"
-              className="ui-field__input min-h-10 px-2.5 py-1.5 text-sm"
-            />
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Shop by Category */}
-      <div className="space-y-2.5 border-t border-hairline pt-5">
-        <div className="flex items-center justify-between">
-          <h2 className="m-0 text-caption font-bold uppercase tracking-wider text-ink">
-            Shop by Category
-          </h2>
-          {selectedCategory && (
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("")}
-              className="text-caption font-bold text-primary hover:underline"
-            >
-              Clear
-            </button>
+      {/* 3. Shop by Category */}
+      <div className="mb-5 border-b border-[#eeeeee] pb-5">
+        <button
+          type="button"
+          onClick={() => toggleSection("category")}
+          aria-expanded={openSections.category}
+          className="flex w-full items-center justify-between text-[15px] font-medium text-[#111111]"
+        >
+          <span>Shop by Category</span>
+          {openSections.category ? (
+            <ChevronUp className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[#666666]" aria-hidden="true" />
           )}
-        </div>
-        <div className="flex flex-col gap-1" role="group" aria-label="Filter by category">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory("")}
-            aria-pressed={!selectedCategory}
-            className={[
-              "flex min-h-10 items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-              !selectedCategory
-                ? "bg-primary-soft font-bold text-primary"
-                : "text-ink hover:bg-surface-muted",
-            ].join(" ")}
-          >
-            <span>All Products</span>
-            <span className="text-caption opacity-75">{products.length}</span>
-          </button>
-          {categoryOptions.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(active ? "" : cat)}
-                aria-pressed={active}
-                className={[
-                  "flex min-h-10 items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-                  active
-                    ? "bg-primary-soft font-bold text-primary"
-                    : "text-ink hover:bg-surface-muted",
-                ].join(" ")}
-              >
-                <span>{cat}</span>
-                <span className="text-caption opacity-75">
-                  {categoryCounts[cat] ?? 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        </button>
 
-      {/* Shop by Skin Concern */}
-      <div className="space-y-2.5 border-t border-hairline pt-5">
-        <div className="flex items-center justify-between">
-          <h2 className="m-0 text-caption font-bold uppercase tracking-wider text-ink">
-            Skin Concern
-          </h2>
-          {selectedConcern && (
-            <button
-              type="button"
-              onClick={() => setSelectedConcern("")}
-              className="text-caption font-bold text-primary hover:underline"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        <div className="flex flex-col gap-1" role="group" aria-label="Filter by skin concern">
-          {concernOptions.map(([key, label]) => {
-            const active = selectedConcern === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedConcern(active ? "" : key)}
-                aria-pressed={active}
-                className={[
-                  "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-                  active
-                    ? "bg-primary-soft font-bold text-primary"
-                    : "text-ink hover:bg-surface-muted",
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[0.65rem]",
-                    active
-                      ? "border-primary bg-primary text-white"
-                      : "border-border-strong bg-white",
-                  ].join(" ")}
-                  aria-hidden="true"
+        {openSections.category && (
+          <div className="mt-3 space-y-2.5">
+            {categoryOptions.map((cat) => {
+              const checked = selectedCategories.includes(cat);
+              return (
+                <label
+                  key={cat}
+                  className="flex cursor-pointer items-center justify-between gap-2 text-[14px] text-[#333333] hover:text-[#111111]"
                 >
-                  {active ? "✓" : ""}
-                </span>
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+                  <span className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleCategory(cat)}
+                      className="h-4 w-4 rounded-[3px] border border-[#cccccc] accent-[#111111]"
+                    />
+                    <span>{cat}</span>
+                  </span>
+                  <span className="text-[12px] text-[#888888]">
+                    ({categoryCounts[cat] ?? 0})
+                  </span>
+                </label>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSelectedCategories([])}
+              className="mt-1 text-[13px] font-normal text-[#111111] underline underline-offset-2 hover:text-[#7c184a]"
+            >
+              Clear
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Skin Type */}
-      <div className="space-y-2.5 border-t border-hairline pt-5">
-        <h2 className="m-0 text-caption font-bold uppercase tracking-wider text-ink">
-          Skin Type
-        </h2>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by skin type">
-          {SKIN_TYPES.map((st) => {
-            const active = selectedSkinType === st.value;
-            return (
-              <button
-                key={st.value || "all"}
-                type="button"
-                onClick={() => setSelectedSkinType(st.value)}
-                aria-pressed={active}
-                className={[
-                  "min-h-9 rounded-full border px-3 py-1 text-caption font-semibold transition-colors",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-hairline bg-surface-panel text-ink hover:border-primary hover:text-primary",
-                ].join(" ")}
-              >
-                {st.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* 4. Shop by Skin Concern */}
+      <div className="mb-5 border-b border-[#eeeeee] pb-5">
+        <button
+          type="button"
+          onClick={() => toggleSection("concern")}
+          aria-expanded={openSections.concern}
+          className="flex w-full items-center justify-between text-[15px] font-medium text-[#111111]"
+        >
+          <span>Shop by Skin Concern</span>
+          {openSections.concern ? (
+            <ChevronUp className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSections.concern && (
+          <div className="mt-3 space-y-2.5">
+            {concernOptions.map(([key, label]) => {
+              const checked = selectedConcerns.includes(key);
+              return (
+                <label
+                  key={key}
+                  className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#333333] hover:text-[#111111]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleConcern(key)}
+                    className="h-4 w-4 rounded-[3px] border border-[#cccccc] accent-[#111111]"
+                  />
+                  <span>{label}</span>
+                </label>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSelectedConcerns([])}
+              className="mt-1 text-[13px] font-normal text-[#111111] underline underline-offset-2 hover:text-[#7c184a]"
+            >
+              Clear
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* 5. Shop by Skin Type */}
+      <div className="mb-6 border-b border-[#eeeeee] pb-5">
+        <button
+          type="button"
+          onClick={() => toggleSection("skinType")}
+          aria-expanded={openSections.skinType}
+          className="flex w-full items-center justify-between text-[15px] font-medium text-[#111111]"
+        >
+          <span>Shop by Skin Type</span>
+          {openSections.skinType ? (
+            <ChevronUp className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[#666666]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSections.skinType && (
+          <div className="mt-3 space-y-2.5">
+            {SKIN_TYPE_OPTIONS.map((st) => {
+              const checked = selectedSkinTypes.includes(st.value);
+              return (
+                <label
+                  key={st.value}
+                  className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#333333] hover:text-[#111111]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleSkinType(st.value)}
+                    className="h-4 w-4 rounded-[3px] border border-[#cccccc] accent-[#111111]"
+                  />
+                  <span>{st.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom full-width Clear All pill */}
+      <button
+        type="button"
+        onClick={resetAllFilters}
+        className="w-full rounded-full border border-[#111111] py-2.5 text-[14px] font-medium text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+      >
+        Clear All
+      </button>
     </div>
   );
 
   return (
-    <div>
-      {/* Full-Width Light Editorial Banner (Oraimo Daily Deals style) */}
-      <section className="border-b border-black/5 bg-gradient-to-r from-[#f4f2ef] via-[#faf8f5] to-[#efe8e1]">
-        <div className="container-page py-8 sm:py-10 lg:py-12">
+    <div className="bg-white">
+      {/* Full-Width Light Architectural Banner */}
+      <section className="flex min-h-[240px] items-center bg-gradient-to-r from-[#eef1f5] via-[#f7f8fa] to-[#eaedf2] sm:min-h-[270px]">
+        <div className="container-page py-8 sm:py-10">
           <div className="grid items-center gap-6 md:grid-cols-12">
-            <div className="space-y-4 md:col-span-7">
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-hairline bg-white/90 py-1.5 pl-2 pr-4 shadow-sm">
-                <div className="relative h-8 w-8 overflow-hidden rounded-full border border-hairline bg-white">
+            <div className="space-y-3.5 md:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white/90 py-1 pl-1.5 pr-3.5 shadow-xs">
+                <div className="relative h-7 w-7 overflow-hidden rounded-full bg-white">
                   <Image
                     src="/brand/fynnestlady-logo.jpeg"
                     alt="Fynnestlady Skincare logo"
                     fill
-                    sizes="32px"
+                    sizes="28px"
                     className="object-contain p-0.5"
                   />
                 </div>
-                <span className="text-caption font-bold tracking-wide text-primary">
+                <span className="text-[12px] font-medium text-[#7c184a]">
                   You&rsquo;re the Fynnest&hellip;Be it.
                 </span>
               </div>
 
-              <h1 className="font-display m-0 text-[clamp(2rem,4vw,3.15rem)] leading-[1.08] text-ink">
+              <h1 className="m-0 text-[32px] font-semibold leading-[1.12] tracking-tight text-[#111111] sm:text-[42px]">
                 {heading}
               </h1>
 
-              <p className="m-0 max-w-[36rem] text-body-sm text-ink-muted sm:text-body">
+              <p className="m-0 max-w-[480px] text-[15px] leading-relaxed text-[#333333]">
                 {subtitle}
               </p>
             </div>
 
-            <div className="md:col-span-5">
-              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-black/5 bg-[#e9ddd0] shadow-sm md:aspect-[4/3]">
+            <div className="hidden md:col-span-5 md:block">
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#e7eaef]">
                 <Image
                   src="/images/campaign-hero.png"
-                  alt="Fynnestlady Skincare radiant complexion campaign"
+                  alt="Fynnestlady Skincare radiant complexion"
                   fill
                   priority
-                  sizes="(max-width: 767px) 100vw, 42vw"
-                  className="object-cover object-[28%_center] md:object-center"
+                  sizes="(max-width: 1023px) 40vw, 38vw"
+                  className="object-cover object-center"
                 />
               </div>
             </div>
@@ -514,32 +539,28 @@ export function CatalogBrowser({
         </div>
       </section>
 
-      {/* 3-Item Horizontal Trust Bar */}
-      <div className="border-b border-black/5 bg-[#f7f6f4] py-3.5">
-        <div className="container-page grid gap-3 text-caption text-ink sm:grid-cols-3 sm:text-[0.84rem]">
+      {/* 56px Horizontal Trust Bar (category-promise) */}
+      <div className="border-b border-[#eeeeee] bg-[#f9f9f9] py-3.5">
+        <div className="container-page grid gap-3 text-[13px] font-normal text-[#111111] sm:grid-cols-3">
           <div className="flex items-center gap-2.5 sm:justify-center">
-            <Truck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="font-semibold">
-              Nationwide delivery across Ghana
-            </span>
+            <Truck className="h-4 w-4 shrink-0 stroke-[1.6]" aria-hidden="true" />
+            <span>Nationwide delivery across Ghana</span>
           </div>
           <div className="flex items-center gap-2.5 sm:justify-center">
             <ShieldCheck
-              className="h-4 w-4 shrink-0 text-accent"
+              className="h-4 w-4 shrink-0 stroke-[1.6]"
               aria-hidden="true"
             />
-            <span className="font-semibold">
-              Verified skincare formulations
-            </span>
+            <span>Verified skincare formulations</span>
           </div>
           <div className="flex items-center gap-2.5 sm:justify-center">
             <MessageCircle
-              className="h-4 w-4 shrink-0 text-primary"
+              className="h-4 w-4 shrink-0 stroke-[1.6]"
               aria-hidden="true"
             />
             <Link
               href="/contact"
-              className="font-semibold text-ink underline decoration-hairline underline-offset-4 hover:text-primary"
+              className="text-[#111111] no-underline hover:text-[#7c184a] hover:underline"
             >
               Personal skincare guidance &mdash; 12 years experience
             </Link>
@@ -547,115 +568,106 @@ export function CatalogBrowser({
         </div>
       </div>
 
-      {/* Main Catalog Area */}
-      <section className="container-page py-6 sm:py-8">
+      {/* Main White Catalog Area */}
+      <section className="container-page bg-white">
         {showBreadcrumb && (
           <nav
             aria-label="Breadcrumb"
-            className="mb-4 flex flex-wrap items-center gap-1.5 text-caption text-ink-muted"
+            className="flex flex-wrap items-center gap-1.5 pt-5 pb-3 text-[13px] text-[#888888]"
           >
-            <Link href="/" className="no-underline hover:text-primary">
+            <Link href="/" className="no-underline hover:text-[#111111]">
               Home
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="font-semibold text-ink">Skincare Collection</span>
-            {selectedCategory && (
+            <span className="text-[#111111]">Skincare Collection</span>
+            {selectedCategories.length === 1 && (
               <>
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="font-semibold text-primary">
-                  {selectedCategory}
-                </span>
+                <span className="text-[#7c184a]">{selectedCategories[0]}</span>
               </>
             )}
           </nav>
         )}
 
-        {/* Filter + Sort Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
-          <div className="flex items-center gap-2">
+        {/* Clean Borderless Filter + Sort Toolbar */}
+        <div
+          className={[
+            "flex flex-wrap items-center justify-between gap-3 border-b border-[#eeeeee] py-3.5",
+            !showBreadcrumb ? "pt-6" : "",
+          ].join(" ")}
+        >
+          <div className="flex items-center">
             {/* Desktop sidebar toggle */}
             <button
               type="button"
               onClick={() => setDesktopSidebarOpen((prev) => !prev)}
               aria-expanded={desktopSidebarOpen}
-              className="hidden min-h-11 items-center gap-2 rounded-lg border border-hairline bg-surface-panel px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-primary hover:text-primary lg:inline-flex"
+              className="hidden min-h-11 items-center gap-2 text-[14px] font-medium text-[#111111] transition-colors hover:text-[#7c184a] lg:inline-flex"
             >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <SlidersHorizontal
+                className="h-4 w-4 stroke-[1.75]"
+                aria-hidden="true"
+              />
               <span>Filter</span>
-              {activeFilters.length > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] text-white">
-                  {activeFilters.length}
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#111111] px-1.5 text-[11px] font-semibold text-white">
+                  {activeFilterCount}
                 </span>
               )}
             </button>
 
-            {/* Mobile filter drawer toggle */}
+            {/* Mobile filter toggle */}
             <button
               type="button"
               onClick={() => setMobileFiltersOpen((prev) => !prev)}
               aria-expanded={mobileFiltersOpen}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-hairline bg-surface-panel px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-primary hover:text-primary lg:hidden"
+              className="inline-flex min-h-11 items-center gap-2 text-[14px] font-medium text-[#111111] transition-colors hover:text-[#7c184a] lg:hidden"
             >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <SlidersHorizontal
+                className="h-4 w-4 stroke-[1.75]"
+                aria-hidden="true"
+              />
               <span>Filter</span>
-              {activeFilters.length > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] text-white">
-                  {activeFilters.length}
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#111111] px-1.5 text-[11px] font-semibold text-white">
+                  {activeFilterCount}
                 </span>
               )}
             </button>
           </div>
 
-          {/* Inline sort controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              className="hidden items-center gap-1 sm:flex"
-              role="group"
-              aria-label="Quick sort options"
+          {/* Clean Borderless Sort Controls */}
+          <div className="flex items-center gap-5 sm:gap-7">
+            <button
+              type="button"
+              onClick={() => setSort("newest")}
+              aria-pressed={sort === "newest"}
+              className={[
+                "hidden min-h-11 items-center text-[14px] transition-colors sm:inline-flex",
+                sort === "newest"
+                  ? "font-semibold text-[#111111]"
+                  : "font-normal text-[#666666] hover:text-[#111111]",
+              ].join(" ")}
             >
-              <button
-                type="button"
-                onClick={() => setSort("featured")}
-                aria-pressed={sort === "featured"}
-                className={[
-                  "min-h-10 rounded-lg px-3 py-1.5 text-caption font-bold transition-colors",
-                  sort === "featured"
-                    ? "bg-primary-soft text-primary"
-                    : "text-ink-muted hover:bg-surface-muted hover:text-ink",
-                ].join(" ")}
-              >
-                Featured
-              </button>
-              <button
-                type="button"
-                onClick={() => setSort("newest")}
-                aria-pressed={sort === "newest"}
-                className={[
-                  "min-h-10 rounded-lg px-3 py-1.5 text-caption font-bold transition-colors",
-                  sort === "newest"
-                    ? "bg-primary-soft text-primary"
-                    : "text-ink-muted hover:bg-surface-muted hover:text-ink",
-                ].join(" ")}
-              >
-                Newest
-              </button>
-              <button
-                type="button"
-                onClick={togglePriceSort}
-                aria-pressed={sort === "price-asc" || sort === "price-desc"}
-                className={[
-                  "inline-flex min-h-10 items-center gap-1 rounded-lg px-3 py-1.5 text-caption font-bold transition-colors",
-                  sort === "price-asc" || sort === "price-desc"
-                    ? "bg-primary-soft text-primary"
-                    : "text-ink-muted hover:bg-surface-muted hover:text-ink",
-                ].join(" ")}
-              >
-                <span>Price</span>
-                <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
+              Newest
+            </button>
 
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={togglePriceSort}
+              aria-pressed={sort === "price-asc" || sort === "price-desc"}
+              className={[
+                "inline-flex min-h-11 items-center gap-1 text-[14px] transition-colors",
+                sort === "price-asc" || sort === "price-desc"
+                  ? "font-semibold text-[#111111]"
+                  : "font-normal text-[#666666] hover:text-[#111111]",
+              ].join(" ")}
+            >
+              <span>Price</span>
+              <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <div className="relative inline-flex items-center">
               <label htmlFor="catalog-sort-select" className="sr-only">
                 Sort products
               </label>
@@ -663,113 +675,91 @@ export function CatalogBrowser({
                 id="catalog-sort-select"
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortOption)}
-                className="min-h-11 rounded-lg border border-hairline bg-surface-panel px-3 py-2 text-caption font-bold text-ink"
+                className="min-h-11 cursor-pointer appearance-none bg-transparent pr-5 text-[14px] font-medium text-[#111111] focus:outline-none"
               >
-                <option value="featured">Recommended</option>
+                <option value="featured">Recommend</option>
                 <option value="newest">Newest</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
                 <option value="name-asc">Name: A–Z</option>
               </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-0 h-4 w-4 text-[#666666]"
+                aria-hidden="true"
+              />
             </div>
           </div>
         </div>
 
-        {/* Mobile collapsible filter panel */}
+        {/* Mobile Filter Drawer */}
         {mobileFiltersOpen && (
-          <div className="mt-4 rounded-xl border border-hairline bg-surface-panel p-5 shadow-sm lg:hidden">
-            <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
-              <p className="m-0 text-sm font-bold text-ink">Filter Products</p>
+          <div className="border-b border-[#eeeeee] py-5 lg:hidden">
+            <div className="mb-4 flex items-center justify-between">
+              <p className="m-0 text-[15px] font-semibold text-[#111111]">
+                Filters
+              </p>
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen(false)}
                 aria-label="Close filters"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#666666] hover:text-[#111111]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            {filterSidebarContent}
+            {sidebarContent}
           </div>
         )}
 
-        {/* Desktop 2-Column Layout */}
+        {/* 2-Column Main Catalog */}
         <div
           className={[
-            "grid gap-8 pt-6",
-            desktopSidebarOpen ? "lg:grid-cols-[240px_1fr]" : "grid-cols-1",
+            "pt-6 pb-16",
+            desktopSidebarOpen
+              ? "lg:grid lg:grid-cols-[248px_1fr] lg:gap-10"
+              : "",
           ].join(" ")}
         >
+          {/* Borderless Left Accordion Sidebar */}
           {desktopSidebarOpen && (
-            <aside
-              aria-label="Catalog filters"
-              className="hidden self-start rounded-xl border border-hairline bg-surface-panel p-5 shadow-sm lg:block"
-            >
-              {filterSidebarContent}
+            <aside aria-label="Catalog filters" className="hidden lg:block">
+              {sidebarContent}
             </aside>
           )}
 
           {/* Right Product Grid */}
-          <div className="min-w-0 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p
-                className="m-0 text-body-sm font-bold text-ink"
-                role="status"
-                aria-live="polite"
-              >
-                {filteredProducts.length}{" "}
-                {filteredProducts.length === 1 ? "Result" : "Results"} for
-                &ldquo;{resultsLabel}&rdquo;
-              </p>
-
-              {activeFilters.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {activeFilters.map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={f.onClear}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3 py-1 text-caption font-bold text-primary transition-colors hover:bg-primary hover:text-white"
-                    >
-                      <span>{f.label}</span>
-                      <X className="h-3 w-3" aria-hidden="true" />
-                      <span className="sr-only">Remove {f.label} filter</span>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className="text-caption font-bold text-ink-muted underline hover:text-primary"
-                  >
-                    Clear all
-                  </button>
-                </div>
-              )}
-            </div>
+          <div className="min-w-0">
+            <p
+              className="mb-4 mt-0 text-[15px] font-medium text-[#111111]"
+              role="status"
+              aria-live="polite"
+            >
+              {filteredProducts.length}{" "}
+              {filteredProducts.length === 1 ? "Result" : "Results"} for &ldquo;
+              {resultsLabel}&rdquo;
+            </p>
 
             {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 lg:grid-cols-3">
                 {filteredProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
               </div>
             ) : (
-              <div className="ui-empty bg-surface-panel">
-                <h2 className="font-display text-subheading mb-2 mt-0">
+              <div className="rounded-[12px] border border-dashed border-[#dddddd] px-6 py-12 text-center">
+                <h2 className="m-0 mb-2 text-[18px] font-semibold text-[#111111]">
                   No matching skincare products found
                 </h2>
-                <p className="mx-auto mb-5 max-w-[30rem] text-body-sm text-ink-muted">
+                <p className="mx-auto mb-5 max-w-[30rem] text-[14px] text-[#666666]">
                   Try adjusting your price range, category, or search term to
                   explore all verified Fynnestlady formulations.
                 </p>
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="ui-button"
-                  data-variant="primary"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#111111] px-6 text-[14px] font-medium text-white transition-colors hover:bg-[#7c184a]"
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>Reset all filters</span>
+                  Clear All Filters
                 </button>
               </div>
             )}
