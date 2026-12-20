@@ -178,7 +178,13 @@ async function branch(name) { return api(`branches/${encodeURIComponent(name)}`)
  */
 async function checksFor(sha) {
   const checks = await api(`commits/${sha}/check-runs?per_page=100`);
-  return Object.fromEntries((checks.check_runs || []).map(c => [c.name, c.conclusion || c.status]));
+  const sorted = (checks.check_runs || []).slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+  const res = {};
+  for (const c of sorted) {
+    if (res[c.name] === 'success' && (c.conclusion === 'cancelled' || c.conclusion === 'skipped')) continue;
+    res[c.name] = c.conclusion || c.status;
+  }
+  return res;
 }
 /**
  * Ensures `dev` branch exists and its required baseline checks are green.
