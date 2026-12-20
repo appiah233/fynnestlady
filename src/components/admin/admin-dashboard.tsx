@@ -28,7 +28,7 @@ const TAB_ORDER: AdminTab[] = ["products", "discounts", "messages"];
 
 interface AdminDashboardProps {
   initialProducts: Product[];
-  initialMessages: CustomerMessage[];
+  initialMessages: CustomerMessage[] | null;
   initialDiscounts: DiscountRule[];
   sessionMode: string;
   adminEmail?: string | null;
@@ -42,7 +42,8 @@ export function AdminDashboard({
   adminEmail,
 }: AdminDashboardProps) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [messages, setMessages] = useState<CustomerMessage[]>(initialMessages);
+  const [messages, setMessages] = useState<CustomerMessage[]>(initialMessages ?? []);
+  const inboxUnavailable = initialMessages === null;
   const [discounts, setDiscounts] = useState<DiscountRule[]>(initialDiscounts);
   const [activeTab, setActiveTab] = useState<AdminTab>("products");
 
@@ -261,12 +262,14 @@ export function AdminDashboard({
                 </span>
               </div>
               <p className="mt-3 text-3xl font-semibold tracking-tight text-[#111111]">
-                {unreadCount}
+                {inboxUnavailable ? "—" : unreadCount}
               </p>
               <p className="mt-1 text-xs text-[#666666]">
-                {unreadCount > 0
-                  ? "Click to review unread inbox"
-                  : `${messages.length} total messages · all read`}
+                {inboxUnavailable
+                  ? "Customer inbox unavailable"
+                  : unreadCount > 0
+                    ? "Click to review unread inbox"
+                    : `${messages.length} total messages · all read`}
               </p>
             </button>
           </div>
@@ -346,7 +349,9 @@ export function AdminDashboard({
                 </span>
               ) : (
                 <span className="rounded-full bg-[#f3f4f6] px-2 py-0.5 text-xs font-semibold text-[#111111]">
-                  {messages.length}
+                  {inboxUnavailable ? (
+                    <><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></>
+                  ) : messages.length}
                 </span>
               )}
             </button>
@@ -385,6 +390,7 @@ export function AdminDashboard({
               >
                 <MessageManager
                   messages={messages}
+                  unavailable={inboxUnavailable}
                   onMessagesChange={setMessages}
                 />
               </div>

@@ -9,6 +9,8 @@ import {
   MESSAGE_STATUSES,
   MESSAGE_TOPICS,
   validateMessageInput,
+  validateMessageUpdate,
+  isInboxMessageId,
 } from "../src/lib/data/messages.ts";
 
 const ROOT = process.cwd();
@@ -36,9 +38,12 @@ const AUDITED_FILES = [
   "src/components/ui/product-card.tsx",
   "src/lib/auth/admin.server.ts",
   "src/lib/data/messages.ts",
+  "src/lib/data/contact-writer.server.ts",
+  "src/lib/data/customer-inbox.server.ts",
   "src/lib/data/products.server.ts",
   "src/lib/data/store.server.ts",
   "supabase/migrations/20261220150000_customer_messages.sql",
+  "supabase/migrations/20261220210000_customer_message_durable_access.sql",
 ];
 
 test("validateMessageInput accepts a valid full submission and normalizes fields", () => {
@@ -218,4 +223,17 @@ test("customer_messages migration enables RLS, defines admin policies, and avoid
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\s+[a-z0-9_."]+\s*;/i);
 
   assert.deepEqual(platformSafetyViolations([relPath], [sql]), []);
+});
+
+test("inbox patch can update only status/notes, and empty notes clear the field", () => {
+  assert.deepEqual(
+    validateMessageUpdate({ status: "replied", adminNotes: "  ", customerEmail: "ignored" }),
+    { ok: true, data: { status: "replied", adminNotes: null } },
+  );
+  assert.deepEqual(validateMessageUpdate({}), { ok: true, data: {} });
+  for (const invalid of [[], { status: "resolved" }, { adminNotes: 2 }, { adminNotes: "a".repeat(2001) }]) {
+    assert.equal(validateMessageUpdate(invalid).ok, false);
+  }
+  assert.equal(isInboxMessageId("30000000-0000-4000-8000-000000000023"), true);
+  assert.equal(isInboxMessageId("msg-legacy"), false);
 });

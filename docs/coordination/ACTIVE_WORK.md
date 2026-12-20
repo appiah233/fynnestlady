@@ -181,3 +181,16 @@ Files expected: scripts/bot-core.mjs, tests/bot-core.test.mjs, coordination reco
 Dependencies: ADR-011, ADR-014, independent exact-head approval and branch protection. The current controller loads from trusted dev.
 Conflicts checked: Existing branch is one commit ahead of dev; changes are isolated to bot controls and tests.
 Status: In progress.
+
+## 2026-12-20 — Dexta — #65 durable customer messages
+
+Branch: fix/65-durable-customer-messages
+Role: Application implementation
+Objective: Persist contact submissions and inbox management durably instead of accepting them into an instance-local file.
+Business outcome: A customer receipt corresponds to a durable inquiry and authorized staff can find it, consistent with the Building Memo.
+Scope: Bounded server API, insert-only database credential, Clerk-authenticated inbox RLS, and existing inbox error state.
+Non-goals: Product, discount or upload persistence; new UI layouts; payments; changes to production or credentials; importing old local fixtures.
+Files expected: Contact and admin-inbox route/data modules; additive migration; database and route checks; configuration notes.
+Dependencies: Clerk third-party auth and provisioned admin membership; separate hosted per-environment insert credential and configured Turnstile; DatabaseAgent/SecurityAgent/TestingAgent review.
+Conflicts checked: Started from clean dev at 3ecac3f after #67. The parallel rollback work changes bot deployment code, not message routes or policies.
+Status: Implementation and local verification; independent review pending.
