@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin.server";
+import { requireLocalCatalogueFixtureWrite } from "@/lib/data/catalogue-write-guard.server";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -70,6 +71,9 @@ export async function POST(request: Request) {
       { status }
     );
   }
+
+  const blocked = requireLocalCatalogueFixtureWrite(session);
+  if (blocked) return blocked;
 
   let formData: FormData;
   try {

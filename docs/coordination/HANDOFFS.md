@@ -172,3 +172,15 @@ Risks: Vercel rollback has no documented atomic alias precondition; the final re
 Blockers: Production environment protections and environment-only credential provisioning remain unverified, and a non-production operator drill is still needed. Automatic recovery additionally needs trusted prior-live evidence from an authorized release process.
 Next owner: Independent control-plane reviewer.
 Next action: Review the exact branch against the Building Memo and dev checks. Do not enable production or treat a CI pass as a live recovery drill.
+
+## 2026-12-20 — Dexta — #65 catalogue mutation safety
+
+Task ID: #65 catalogue mutation safety
+Branch: fix/65-catalogue-write-safety
+Completed: Storefront/admin HTTP routes reject deployed catalogue writes and uploads rather than use process-local fixture files. Unconfigured local Next development remains writable for synthetic demos.
+Evidence: On local Next with the Vercel flag set, product POST, PATCH and DELETE and upload POST all returned 503 with private/no-store and an explicit not-saved message; no local data directory or upload directory appeared.
+Tests: Lint, typecheck and Node suite passed (37 pass, 1 disposable database test skipped; full DB gate still required when persistence changes). No production access or mutation.
+Risks: This is containment, not durable admin CRUD. An authorized admin cannot save these operations in deployed environments until a reviewed backend replaces the fixture store.
+Blockers: The anonymous catalogue is deliberately read-only. Plan product+variant authoring as one atomic transaction under independently verified Clerk membership, unpublish rather than delete history, define an explicit default variant, and reconcile product_variants.stock with authoritative inventory and append-only movements. Decide the image bucket publication/lifecycle with Security and Product before adding permissions.
+Decisions required: Have the product owner confirm publish/archive semantics and catalogue facts before enabling live writes; get Database/Security review without changing public write privileges.
+Next owner: Architecture, Database, Security, Product and independent Testing before any catalogue activation.
