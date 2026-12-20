@@ -181,3 +181,17 @@ Files expected: scripts/bot-core.mjs, tests/bot-core.test.mjs, coordination reco
 Dependencies: ADR-011, ADR-014, independent exact-head approval and branch protection. The current controller loads from trusted dev.
 Conflicts checked: Existing branch is one commit ahead of dev; changes are isolated to bot controls and tests.
 Status: In progress.
+
+## 2026-12-20 — Dexta — #65 catalogue mutation safety
+
+Task ID: #65 catalogue mutation safety
+Branch: fix/65-catalogue-write-safety
+Role: Implementation, scoped to catalogue routes
+Objective: Stop hosted admin product mutations and uploads from reporting success against a non-durable store.
+Business outcome: Do not mislead store staff or surface lost changes as success, consistent with the Building Memo.
+Scope: Allow existing fixture writes only in unconfigured local development; return a clear failure otherwise.
+Non-goals: Database permissions, schema, inventory, checkout, product publication, UI changes, deployment, and the parallel contact/inbox remediation.
+Files expected: Product mutation and upload routes, catalogue write guard, focused tests, coordination records.
+Dependencies: Durable catalogue and product-media contract remains a separate review with Architecture, Database, Security, Product and Testing.
+Conflicts checked: This branch avoids shared admin page, auth internals, contact, inbox, and database paths.
+Status: Implementing a reversible safety guard; not a claim of durable CRUD or issue completion.
