@@ -134,7 +134,7 @@ export function ProductTabs({ product }: { product: Product }) {
               <div className="flex justify-between gap-4 py-2.5">
                 <dt className="text-[#666666]">Delivery</dt>
                 <dd className="m-0 text-right font-medium text-[#111111]">
-                  Nationwide Ghana
+                  Ghana &amp; International
                 </dd>
               </div>
             </dl>
@@ -215,7 +215,7 @@ export function ProductTabs({ product }: { product: Product }) {
             </span>
             <div className="space-y-1">
               <h3 className="m-0 text-[16px] font-semibold text-[#111111]">
-                Delivery Across Ghana
+                Ghana &amp; International Delivery
               </h3>
               <p className="m-0 text-[14px] leading-relaxed text-[#555555]">
                 {product.delivery}

@@ -81,7 +81,7 @@ export function Header() {
           </p>
 
           <p className="m-0 hidden text-white/75 md:block">
-            Nationwide delivery across Ghana &bull; Verified skincare
+            Ghana &amp; international delivery &bull; Verified skincare
             formulations
           </p>
 

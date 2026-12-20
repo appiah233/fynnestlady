@@ -18,6 +18,12 @@ import {
   type CustomerMessage,
   type MessageStatus,
 } from "@/lib/data/messages";
+import {
+  normalizeDiscountCode,
+  validateDiscountInput,
+  type CreateDiscountInput,
+  type DiscountRule,
+} from "@/lib/data/discounts";
 
 export class StoreValidationError extends Error {
   readonly fieldErrors: Record<string, string>;
@@ -59,10 +65,13 @@ export interface UpdateMessagePatch {
   adminNotes?: string;
 }
 
+export type UpdateDiscountPatch = Partial<CreateDiscountInput>;
+
 interface StoreSnapshot {
   version: 1;
   products: Product[];
   messages: CustomerMessage[];
+  discounts: DiscountRule[];
 }
 
 const VALID_STOCK_STATUSES = new Set(["in-stock", "low", "out-of-stock"]);
@@ -78,7 +87,8 @@ const VALID_SKIN_TYPES = new Set<string>([
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const DEFAULT_IMAGE = "/images/products/product-1.jpeg";
-const DEFAULT_DELIVERY = "Available for nationwide delivery across Ghana.";
+const DEFAULT_DELIVERY =
+  "Available for nationwide delivery across Ghana and international shipping worldwide.";
 const DEFAULT_WARNINGS = "For external use only.";
 
 const globalForStore = globalThis as unknown as {
@@ -151,11 +161,31 @@ function createSeedMessages(): CustomerMessage[] {
   ];
 }
 
+function createSeedDiscounts(): DiscountRule[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: "disc-fynnest10",
+      code: "FYNNEST10",
+      title: "Welcome 10% Off",
+      description:
+        "10% off your skincare order (Ghana & international delivery).",
+      type: "percentage",
+      value: 10,
+      scope: "all",
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+}
+
 function createSeedSnapshot(): StoreSnapshot {
   return {
     version: 1,
     products: structuredClone(VERIFIED_PRODUCTS),
     messages: createSeedMessages(),
+    discounts: createSeedDiscounts(),
   };
 }
 
@@ -186,6 +216,9 @@ async function loadSnapshot(storePath: string): Promise<StoreSnapshot> {
         version: 1,
         products: parsed.products,
         messages: parsed.messages,
+        discounts: Array.isArray(parsed.discounts)
+          ? parsed.discounts
+          : createSeedDiscounts(),
       };
       cache.set(storePath, loaded);
       return loaded;
@@ -908,6 +941,144 @@ export async function deleteCustomerMessage(id: string): Promise<boolean> {
     const index = snapshot.messages.findIndex((m) => m.id === id);
     if (index === -1) return false;
     snapshot.messages.splice(index, 1);
+    return true;
+  });
+}
+
+// ============================================================================
+// DISCOUNTS & PROMO CODES API
+// ============================================================================
+
+export async function listDiscounts(): Promise<DiscountRule[]> {
+  const snapshot = await loadSnapshot(resolveStorePath());
+  return structuredClone(snapshot.discounts).sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+
+export async function getDiscountById(
+  id: string
+): Promise<DiscountRule | undefined> {
+  const snapshot = await loadSnapshot(resolveStorePath());
+  const match = snapshot.discounts.find((d) => d.id === id);
+  return match ? structuredClone(match) : undefined;
+}
+
+export async function getDiscountByCode(
+  code: string
+): Promise<DiscountRule | undefined> {
+  const normalized = normalizeDiscountCode(code);
+  if (!normalized) return undefined;
+  const snapshot = await loadSnapshot(resolveStorePath());
+  const match = snapshot.discounts.find(
+    (d) => normalizeDiscountCode(d.code) === normalized
+  );
+  return match ? structuredClone(match) : undefined;
+}
+
+export async function createDiscount(input: unknown): Promise<DiscountRule> {
+  const validation = validateDiscountInput(input);
+  if (!validation.ok) {
+    throw new StoreValidationError(validation.error, validation.fieldErrors);
+  }
+
+  return withStoreWrite((snapshot) => {
+    const duplicate = snapshot.discounts.some(
+      (d) => normalizeDiscountCode(d.code) === validation.data.code
+    );
+    if (duplicate) {
+      throw new StoreValidationError("A promo code with this code already exists.", {
+        code: "A promo code with this code already exists.",
+      });
+    }
+
+    const now = new Date().toISOString();
+    const created: DiscountRule = {
+      id: `disc-${randomUUID().slice(0, 8)}`,
+      ...validation.data,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    snapshot.discounts.unshift(created);
+    return structuredClone(created);
+  });
+}
+
+export async function updateDiscount(
+  id: string,
+  patch: unknown
+): Promise<DiscountRule | null> {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+    throw new StoreValidationError("Update payload must be a JSON object.", {
+      _form: "Update payload must be a JSON object.",
+    });
+  }
+
+  const raw = patch as Record<string, unknown>;
+
+  return withStoreWrite((snapshot) => {
+    const index = snapshot.discounts.findIndex((d) => d.id === id);
+    if (index === -1) return null;
+
+    const current = snapshot.discounts[index];
+    const merged: Record<string, unknown> = {
+      code: raw.code !== undefined ? raw.code : current.code,
+      title: raw.title !== undefined ? raw.title : current.title,
+      description:
+        raw.description !== undefined ? raw.description : current.description,
+      type: raw.type !== undefined ? raw.type : current.type,
+      value: raw.value !== undefined ? raw.value : current.value,
+      scope: raw.scope !== undefined ? raw.scope : current.scope,
+      targetCategory:
+        raw.targetCategory !== undefined
+          ? raw.targetCategory
+          : current.targetCategory,
+      targetProductId:
+        raw.targetProductId !== undefined
+          ? raw.targetProductId
+          : current.targetProductId,
+      minSubtotalMinor:
+        raw.minSubtotalMinor !== undefined
+          ? raw.minSubtotalMinor
+          : current.minSubtotalMinor,
+      active: raw.active !== undefined ? raw.active : current.active,
+      expiresAt:
+        raw.expiresAt !== undefined ? raw.expiresAt : current.expiresAt,
+    };
+
+    const validation = validateDiscountInput(merged);
+    if (!validation.ok) {
+      throw new StoreValidationError(validation.error, validation.fieldErrors);
+    }
+
+    const duplicate = snapshot.discounts.some(
+      (d) =>
+        d.id !== id && normalizeDiscountCode(d.code) === validation.data.code
+    );
+    if (duplicate) {
+      throw new StoreValidationError("A promo code with this code already exists.", {
+        code: "A promo code with this code already exists.",
+      });
+    }
+
+    const updated: DiscountRule = {
+      id: current.id,
+      ...validation.data,
+      createdAt: current.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+
+    snapshot.discounts[index] = updated;
+    return structuredClone(updated);
+  });
+}
+
+export async function deleteDiscount(id: string): Promise<boolean> {
+  return withStoreWrite((snapshot) => {
+    const index = snapshot.discounts.findIndex((d) => d.id === id);
+    if (index === -1) return false;
+    snapshot.discounts.splice(index, 1);
     return true;
   });
 }

@@ -8,12 +8,12 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Globe,
+  Leaf,
   MessageCircle,
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
-  Truck,
   X,
 } from "lucide-react";
 import { ProductCard } from "@/components/ui/product-card";
@@ -52,7 +52,7 @@ export function CatalogBrowser({
   initialConcern = "",
   initialQuery = "",
   heading = "Fynnestlady Skincare",
-  subtitle = "Explore verified, herbal-inspired body care, moisturisers, cleansers, and toners crafted for your radiant glow across Ghana.",
+  subtitle = "Explore verified, herbal-inspired body care, moisturisers, cleansers, and toners delivered across Ghana and internationally.",
   showBreadcrumb = true,
 }: CatalogBrowserProps) {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
@@ -562,7 +562,7 @@ export function CatalogBrowser({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#8a651c]" aria-hidden="true" />
-                Nationwide Ghana Delivery
+                Ghana &amp; International Delivery
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#111111]" aria-hidden="true" />
@@ -590,11 +590,11 @@ export function CatalogBrowser({
                 ].join(" ")}
               >
                 <div className="flex items-center gap-2.5 whitespace-nowrap">
-                  <Truck
+                  <Globe
                     className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
                     aria-hidden="true"
                   />
-                  <span>Nationwide delivery across Ghana</span>
+                  <span>Ghana &amp; International Delivery</span>
                 </div>
                 <span className="text-[#cccccc]" aria-hidden="true">
                   &bull;
@@ -626,7 +626,7 @@ export function CatalogBrowser({
                   &bull;
                 </span>
                 <div className="flex items-center gap-2.5 whitespace-nowrap">
-                  <Sparkles
+                  <Leaf
                     className="h-4 w-4 shrink-0 stroke-[1.7] text-[#8a651c]"
                     aria-hidden="true"
                   />

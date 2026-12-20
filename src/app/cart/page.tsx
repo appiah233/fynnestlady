@@ -1,16 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Globe,
   MessageCircle,
   ShieldCheck,
   ShoppingBag,
+  Tag,
   Trash2,
-  Truck,
+  X,
 } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
 import { formatPrice } from "@/lib/utils";
@@ -225,12 +228,148 @@ function CartItem({
   );
 }
 
+type AppliedDiscount = {
+  code: string;
+  discountMinor: number;
+  label?: string;
+};
+
 function CartTotals({ total, itemCount }: { total: number; itemCount: number }) {
+  const [promoInput, setPromoInput] = useState("");
+  const [applying, setApplying] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [appliedDiscount, setAppliedDiscount] =
+    useState<AppliedDiscount | null>(null);
+
+  const discountMinor = appliedDiscount
+    ? Math.min(appliedDiscount.discountMinor, total)
+    : 0;
+  const finalTotal = Math.max(0, total - discountMinor);
+
+  const handleApplyPromo = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = promoInput.trim().toUpperCase();
+    if (!trimmed) {
+      setPromoError("Please enter a promo or discount code.");
+      return;
+    }
+
+    setApplying(true);
+    setPromoError(null);
+    try {
+      const response = await fetch("/api/discounts/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: trimmed, subtotalMinor: total }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || data?.valid === false) {
+        setAppliedDiscount(null);
+        setPromoError(
+          typeof data?.error === "string"
+            ? data.error
+            : typeof data?.message === "string"
+              ? data.message
+              : "This discount code is invalid, expired, or does not meet the minimum order.",
+        );
+        return;
+      }
+
+      const computedDiscount =
+        typeof data?.discountMinor === "number"
+          ? data.discountMinor
+          : typeof data?.discount?.discountMinor === "number"
+            ? data.discount.discountMinor
+            : 0;
+
+      setAppliedDiscount({
+        code: typeof data?.code === "string" ? data.code : trimmed,
+        discountMinor: computedDiscount,
+        label: typeof data?.label === "string" ? data.label : undefined,
+      });
+      setPromoInput("");
+    } catch {
+      setPromoError("Could not validate promo code right now. Please try again.");
+    } finally {
+      setApplying(false);
+    }
+  };
+
   return (
     <div className="space-y-5 rounded-[12px] border border-[#eeeeee] bg-[#fafafa] p-6 sm:p-7">
       <h2 className="m-0 text-[18px] font-semibold text-[#111111]">
         Order Summary
       </h2>
+
+      {/* Promo / Discount Code */}
+      <div className="space-y-2 border-b border-[#eeeeee] pb-5">
+        <label
+          htmlFor="cart-promo-input"
+          className="flex items-center gap-1.5 text-[13px] font-medium text-[#111111]"
+        >
+          <Tag className="h-3.5 w-3.5 text-[#7c184a]" aria-hidden="true" />
+          <span>Promo / Discount Code</span>
+        </label>
+
+        {appliedDiscount ? (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-full border border-[#d6e9dc] bg-[#ecfdf3] px-3.5 py-2 text-[13px] font-medium text-[#1f6b43]"
+          >
+            <span className="truncate">
+              {appliedDiscount.code} &middot; -{formatPrice(discountMinor)}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setAppliedDiscount(null);
+                setPromoError(null);
+              }}
+              aria-label={`Remove promo code ${appliedDiscount.code}`}
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#1f6b43] transition-colors hover:bg-[#1f6b43]/10"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleApplyPromo} className="flex items-center gap-2">
+            <input
+              id="cart-promo-input"
+              type="text"
+              value={promoInput}
+              onChange={(e) => {
+                setPromoInput(e.target.value);
+                if (promoError) setPromoError(null);
+              }}
+              placeholder="Enter code (e.g. FYNNEST10)"
+              aria-invalid={Boolean(promoError)}
+              aria-describedby={promoError ? "cart-promo-error" : undefined}
+              className="h-10 min-w-0 flex-1 rounded-full border border-[#dddddd] bg-white px-4 text-[13px] text-[#111111] uppercase placeholder:normal-case placeholder:text-[#999999] focus:border-[#111111] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={applying}
+              aria-busy={applying || undefined}
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#111111] px-5 text-[13px] font-medium text-white transition-colors hover:bg-[#7c184a] disabled:opacity-50"
+            >
+              {applying ? "Applying…" : "Apply"}
+            </button>
+          </form>
+        )}
+
+        {promoError && (
+          <p
+            id="cart-promo-error"
+            role="alert"
+            className="m-0 text-[12px] font-medium text-[#a12535]"
+          >
+            {promoError}
+          </p>
+        )}
+      </div>
+
       <div className="space-y-3 border-b border-[#eeeeee] pb-5 text-[14px]">
         <div className="flex justify-between">
           <span className="text-[#666666]">
@@ -240,6 +379,12 @@ function CartTotals({ total, itemCount }: { total: number; itemCount: number }) 
             {formatPrice(total)}
           </span>
         </div>
+        {appliedDiscount && discountMinor > 0 && (
+          <div className="flex justify-between text-[#1f6b43]">
+            <span>Discount ({appliedDiscount.code})</span>
+            <span className="font-medium">-{formatPrice(discountMinor)}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-[#666666]">Delivery</span>
           <span className="font-medium text-[#111111]">
@@ -251,7 +396,7 @@ function CartTotals({ total, itemCount }: { total: number; itemCount: number }) 
       <div className="flex items-baseline justify-between">
         <span className="text-[16px] font-semibold text-[#111111]">Total</span>
         <span className="text-[24px] font-semibold tracking-[-0.02em] text-[#111111]">
-          {formatPrice(total)}
+          {formatPrice(finalTotal)}
         </span>
       </div>
 
@@ -269,8 +414,8 @@ function CartTotals({ total, itemCount }: { total: number; itemCount: number }) 
 
       <div className="grid grid-cols-2 gap-2 border-t border-[#eeeeee] pt-4 text-[12px] text-[#666666]">
         <div className="flex items-center gap-1.5">
-          <Truck className="h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
-          <span>Nationwide Ghana</span>
+          <Globe className="h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
+          <span>Ghana &amp; Worldwide</span>
         </div>
         <div className="flex items-center gap-1.5">
           <ShieldCheck

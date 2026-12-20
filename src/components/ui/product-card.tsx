@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronRight, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Droplets } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
 import { CONCERN_LABELS, type Product } from "@/lib/data/products";
 import { formatPrice } from "@/lib/utils";
@@ -155,7 +155,7 @@ export function ProductCard({ product }: { product: Product }) {
             className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white"
             aria-hidden="true"
           >
-            <Sparkles className="h-2.5 w-2.5" />
+            <Droplets className="h-2.5 w-2.5" />
           </span>
           <p className="m-0 truncate text-[12px] text-[#666666]">
             {keyHighlights}
@@ -171,9 +171,14 @@ export function ProductCard({ product }: { product: Product }) {
               </p>
               {product.compareAtPrice &&
                 product.compareAtPrice > product.price && (
-                  <span className="text-[13px] text-[#999999] line-through">
-                    {formatPrice(product.compareAtPrice)}
-                  </span>
+                  <>
+                    <span className="text-[13px] text-[#999999] line-through">
+                      {formatPrice(product.compareAtPrice)}
+                    </span>
+                    <span className="rounded-full bg-[#f7eaf0] px-2 py-0.5 text-[11px] font-semibold text-[#7c184a]">
+                      -{Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)}%
+                    </span>
+                  </>
                 )}
             </>
           ) : (

@@ -50,13 +50,13 @@ const STATUS_OPTIONS: MessageStatus[] = [
 function getStatusBadgeClasses(status: MessageStatus): string {
   switch (status) {
     case "unread":
-      return "bg-[var(--primary)] text-white";
+      return "bg-[#7c184a] text-white";
     case "read":
-      return "bg-[var(--surface-muted)] text-[var(--foreground)]";
+      return "bg-[#f3f4f6] text-[#111111]";
     case "replied":
-      return "bg-[#e7f3ec] text-[var(--success)]";
+      return "bg-[#edf7f1] text-[#286747]";
     case "archived":
-      return "bg-[#ede8e2] text-[var(--muted-foreground)]";
+      return "bg-[#f5f5f5] text-[#666666]";
   }
 }
 
@@ -285,10 +285,10 @@ export function MessageManager({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStatusFilter(option.value)}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                    : "border-[var(--border)] bg-[var(--surface-panel)] text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+                    ? "border-[#111111] bg-[#111111] text-white"
+                    : "border-[#eeeeee] bg-white text-[#111111] hover:border-[#111111]"
                 }`}
               >
                 <span>{option.label}</span>
@@ -296,7 +296,7 @@ export function MessageManager({
                   className={`rounded-full px-1.5 py-0.5 text-[11px] ${
                     active
                       ? "bg-white/20 text-white"
-                      : "bg-[var(--surface-muted)] text-[var(--muted-foreground)]"
+                      : "bg-[#f3f4f6] text-[#666666]"
                   }`}
                 >
                   {countsByStatus[option.value]}
@@ -311,7 +311,7 @@ export function MessageManager({
             Search customer messages
           </label>
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#666666]"
             aria-hidden="true"
           />
           <input
@@ -320,7 +320,7 @@ export function MessageManager({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search name, email, subject..."
-            className="ui-field__input pl-9 text-sm"
+            className="min-h-[44px] w-full rounded-[10px] border border-[#dddddd] bg-white pl-10 pr-3 text-sm text-[#111111] placeholder:text-[#888888]"
           />
         </div>
       </div>
@@ -329,20 +329,17 @@ export function MessageManager({
       {toast ? (
         <div
           role={toast.tone === "error" ? "alert" : "status"}
-          className="ui-alert flex items-center justify-between gap-3 rounded-[var(--radius-sm)] text-sm"
-          data-tone={toast.tone}
+          className={`flex items-center justify-between gap-3 rounded-[10px] border px-4 py-3 text-sm ${
+            toast.tone === "success"
+              ? "border-[#c6e4d2] bg-[#edf7f1] text-[#1f5137]"
+              : "border-[#edc5cb] bg-[#fdf1f3] text-[#a12535]"
+          }`}
         >
           <div className="flex items-center gap-2.5">
             {toast.tone === "success" ? (
-              <CheckCircle2
-                className="h-4 w-4 shrink-0 text-[var(--success)]"
-                aria-hidden="true"
-              />
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
-              <AlertCircle
-                className="h-4 w-4 shrink-0 text-[var(--danger)]"
-                aria-hidden="true"
-              />
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             <span>{toast.text}</span>
           </div>
@@ -350,7 +347,7 @@ export function MessageManager({
             type="button"
             onClick={() => setToast(null)}
             aria-label="Dismiss notification"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -362,15 +359,15 @@ export function MessageManager({
         {/* Inbox List */}
         <div className="lg:col-span-5">
           {filteredMessages.length === 0 ? (
-            <div className="ui-empty">
+            <div className="rounded-[12px] border border-dashed border-[#dddddd] bg-[#fafafa] px-6 py-12 text-center">
               <MessageSquare
-                className="mx-auto mb-2 h-6 w-6 text-[var(--muted-foreground)]"
+                className="mx-auto mb-2 h-6 w-6 text-[#666666]"
                 aria-hidden="true"
               />
-              <p className="font-display text-lg text-[var(--foreground)]">
+              <p className="text-base font-semibold text-[#111111]">
                 No messages found
               </p>
-              <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+              <p className="mt-1 text-xs text-[#666666]">
                 Customer inquiries submitted from the storefront will appear
                 here.
               </p>
@@ -378,7 +375,7 @@ export function MessageManager({
           ) : (
             <ul
               aria-label="Customer messages list"
-              className="max-h-[680px] divide-y divide-[var(--hairline)] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--surface-panel)]"
+              className="max-h-[680px] divide-y divide-[#eeeeee] overflow-y-auto rounded-[12px] border border-[#eeeeee] bg-white"
             >
               {filteredMessages.map((msg) => {
                 const isSelected = msg.id === selectedMessage?.id;
@@ -390,36 +387,34 @@ export function MessageManager({
                       onClick={() => handleSelectMessage(msg)}
                       aria-current={isSelected ? "true" : undefined}
                       className={`w-full px-4 py-3.5 text-left transition-colors ${
-                        isSelected
-                          ? "bg-[var(--primary-soft)]"
-                          : "hover:bg-[var(--background)]"
+                        isSelected ? "bg-[#fdf6f9]" : "hover:bg-[#fafafa]"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           {isUnread ? (
                             <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--primary)]"
+                              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#7c184a]"
                               aria-label="Unread"
                             />
                           ) : (
                             <MailOpen
-                              className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]"
+                              className="h-3.5 w-3.5 shrink-0 text-[#888888]"
                               aria-hidden="true"
                             />
                           )}
                           <span
                             className={`truncate text-sm ${
                               isUnread
-                                ? "font-bold text-[var(--foreground)]"
-                                : "font-semibold text-[var(--foreground)]"
+                                ? "font-bold text-[#111111]"
+                                : "font-semibold text-[#111111]"
                             }`}
                           >
                             {msg.customerName}
                           </span>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${getStatusBadgeClasses(msg.status)}`}
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${getStatusBadgeClasses(msg.status)}`}
                         >
                           {MESSAGE_STATUS_LABELS[msg.status]}
                         </span>
@@ -428,19 +423,19 @@ export function MessageManager({
                       <p
                         className={`mt-1 truncate text-sm ${
                           isUnread
-                            ? "font-bold text-[var(--foreground)]"
-                            : "text-[var(--foreground)]"
+                            ? "font-semibold text-[#111111]"
+                            : "text-[#111111]"
                         }`}
                       >
                         {msg.subject}
                       </p>
 
-                      <p className="mt-1 line-clamp-2 text-xs text-[var(--muted-foreground)]">
+                      <p className="mt-1 line-clamp-2 text-xs text-[#666666]">
                         {msg.message}
                       </p>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
-                        <span className="rounded bg-[var(--surface-muted)] px-2 py-0.5 font-semibold text-[var(--foreground)]">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#666666]">
+                        <span className="rounded-full bg-[#f3f4f6] px-2.5 py-0.5 font-semibold text-[#111111]">
                           {MESSAGE_TOPIC_LABELS[msg.topic] ?? msg.topic}
                         </span>
                         <time dateTime={msg.createdAt}>
@@ -458,25 +453,25 @@ export function MessageManager({
         {/* Message Detail Panel */}
         <div className="lg:col-span-7">
           {selectedMessage ? (
-            <article className="rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--surface-panel)] p-5 shadow-sm sm:p-6">
+            <article className="rounded-[12px] border border-[#eeeeee] bg-white p-5 sm:p-6">
               {/* Header */}
-              <div className="flex flex-col gap-3 border-b border-[var(--hairline)] pb-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-3 border-b border-[#eeeeee] pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="ui-badge">
+                    <span className="rounded-full bg-[#f3f4f6] px-2.5 py-0.5 text-xs font-semibold text-[#111111]">
                       {MESSAGE_TOPIC_LABELS[selectedMessage.topic] ??
                         selectedMessage.topic}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${getStatusBadgeClasses(selectedMessage.status)}`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClasses(selectedMessage.status)}`}
                     >
                       {MESSAGE_STATUS_LABELS[selectedMessage.status]}
                     </span>
                   </div>
-                  <h2 className="font-display text-2xl text-[var(--foreground)]">
+                  <h2 className="text-xl font-semibold text-[#111111]">
                     {selectedMessage.subject}
                   </h2>
-                  <p className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                  <p className="flex items-center gap-1.5 text-xs text-[#666666]">
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                     <time dateTime={selectedMessage.createdAt}>
                       {formatTimestamp(selectedMessage.createdAt)}
@@ -499,7 +494,7 @@ export function MessageManager({
                         `Marked message as ${MESSAGE_STATUS_LABELS[e.target.value as MessageStatus]}.`,
                       )
                     }
-                    className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--foreground)]"
+                    className="min-h-[44px] rounded-full border border-[#dddddd] bg-white px-4 text-xs font-semibold text-[#111111]"
                   >
                     {STATUS_OPTIONS.map((status) => (
                       <option key={status} value={status}>
@@ -512,7 +507,7 @@ export function MessageManager({
                     type="button"
                     onClick={() => deleteDialogRef.current?.showModal()}
                     aria-label="Delete message"
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-sm)] border border-[var(--danger)]/40 text-[var(--danger)] transition-colors hover:bg-[#fbecee]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#edc5cb] text-[#a12535] transition-colors hover:bg-[#fdf1f3]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -520,13 +515,13 @@ export function MessageManager({
               </div>
 
               {/* Customer Contact Metadata */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[var(--radius-sm)] bg-[var(--background)] px-4 py-3 text-sm">
-                <div className="font-bold text-[var(--foreground)]">
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[10px] bg-[#fafafa] px-4 py-3 text-sm">
+                <div className="font-semibold text-[#111111]">
                   {selectedMessage.customerName}
                 </div>
                 <a
                   href={`mailto:${selectedMessage.customerEmail}?subject=${encodeURIComponent(`Re: ${selectedMessage.subject}`)}`}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary)] hover:underline"
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#7c184a] hover:underline"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
                   <span>{selectedMessage.customerEmail}</span>
@@ -534,7 +529,7 @@ export function MessageManager({
                 {selectedMessage.customerPhone ? (
                   <a
                     href={`tel:${selectedMessage.customerPhone}`}
-                    className="inline-flex items-center gap-1.5 text-[var(--foreground)] hover:text-[var(--primary)]"
+                    className="inline-flex items-center gap-1.5 text-[#111111] hover:text-[#7c184a]"
                   >
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     <span>{selectedMessage.customerPhone}</span>
@@ -545,7 +540,7 @@ export function MessageManager({
                     href={`/shop/${selectedMessage.productSlug}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[#8a651c] hover:underline"
                   >
                     <span>Product: {selectedMessage.productSlug}</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -554,16 +549,19 @@ export function MessageManager({
               </div>
 
               {/* Message Body */}
-              <div className="mt-5 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--surface)] p-4">
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--foreground)]">
+              <div className="mt-5 rounded-[10px] border border-[#eeeeee] bg-white p-4">
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#111111]">
                   {selectedMessage.message}
                 </p>
               </div>
 
               {/* Admin Reply / Internal Notes */}
-              <div className="mt-6 space-y-3 border-t border-[var(--hairline)] pt-5">
+              <div className="mt-6 space-y-3 border-t border-[#eeeeee] pt-5">
                 <div className="ui-field">
-                  <label htmlFor="admin-notes-textarea" className="ui-field__label">
+                  <label
+                    htmlFor="admin-notes-textarea"
+                    className="ui-field__label"
+                  >
                     Admin Reply / Internal Notes
                   </label>
                   <textarea
@@ -572,7 +570,7 @@ export function MessageManager({
                     value={notesDraft}
                     onChange={(e) => setNotesDraft(e.target.value)}
                     placeholder="Record your reply summary, follow-up action, or internal skincare advice notes..."
-                    className="ui-field__input text-sm"
+                    className="w-full rounded-[10px] border border-[#dddddd] bg-white p-3 text-sm text-[#111111]"
                   />
                 </div>
 
@@ -588,11 +586,10 @@ export function MessageManager({
                         "Saved notes and marked message as Replied.",
                       )
                     }
-                    className="ui-button text-sm"
-                    data-variant="primary"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7c184a] disabled:opacity-50"
                   >
                     <Send className="h-4 w-4" aria-hidden="true" />
-                    Save Notes &amp; Mark Replied
+                    <span>Save Notes &amp; Mark Replied</span>
                   </button>
 
                   <button
@@ -605,8 +602,7 @@ export function MessageManager({
                         "Saved internal notes.",
                       )
                     }
-                    className="ui-button text-sm"
-                    data-variant="secondary"
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-[#dddddd] bg-white px-5 text-sm font-semibold text-[#111111] hover:border-[#111111] disabled:opacity-50"
                   >
                     Save Notes
                   </button>
@@ -614,15 +610,15 @@ export function MessageManager({
               </div>
             </article>
           ) : (
-            <div className="ui-empty flex min-h-[320px] flex-col items-center justify-center">
+            <div className="flex min-h-[320px] flex-col items-center justify-center rounded-[12px] border border-dashed border-[#dddddd] bg-[#fafafa] p-8 text-center">
               <Mail
-                className="mb-2 h-7 w-7 text-[var(--muted-foreground)]"
+                className="mb-2 h-7 w-7 text-[#666666]"
                 aria-hidden="true"
               />
-              <p className="font-display text-xl text-[var(--foreground)]">
+              <p className="text-lg font-semibold text-[#111111]">
                 Select a message
               </p>
-              <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              <p className="mt-1 text-sm text-[#666666]">
                 Choose a customer inquiry from the inbox to read details, reply,
                 or update its status.
               </p>
@@ -635,7 +631,7 @@ export function MessageManager({
       <dialog
         ref={deleteDialogRef}
         aria-labelledby="delete-message-title"
-        className="ui-dialog mx-auto my-auto max-w-md bg-[var(--surface)]"
+        className="ui-dialog mx-auto my-auto max-w-md rounded-[14px] border border-[#eeeeee] bg-white"
         {...({ closedby: "any" } as Record<string, string>)}
         onClose={() => {
           if (deleteDialogRef.current) {
@@ -645,26 +641,25 @@ export function MessageManager({
       >
         <h2
           id="delete-message-title"
-          className="font-display text-2xl text-[var(--foreground)]"
+          className="text-xl font-semibold text-[#111111]"
         >
           Delete Customer Message?
         </h2>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+        <p className="mt-2 text-sm text-[#666666]">
           Are you sure you want to permanently delete the message from{" "}
-          <strong className="text-[var(--foreground)]">
+          <strong className="text-[#111111]">
             {selectedMessage?.customerName}
           </strong>
           ? This action cannot be undone.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             autoFocus
             onClick={() => deleteDialogRef.current?.close()}
-            className="ui-button text-sm"
-            data-variant="secondary"
             disabled={isDeleting}
+            className="inline-flex min-h-[44px] items-center rounded-full border border-[#dddddd] bg-white px-5 text-sm font-semibold text-[#111111] hover:border-[#111111]"
           >
             Cancel
           </button>
@@ -673,10 +668,10 @@ export function MessageManager({
             onClick={handleConfirmDelete}
             disabled={isDeleting}
             aria-busy={isDeleting}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-[var(--danger)] px-5 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#a12535] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {isDeleting ? "Deleting..." : "Delete Message"}
+            <span>{isDeleting ? "Deleting..." : "Delete Message"}</span>
           </button>
         </div>
       </dialog>

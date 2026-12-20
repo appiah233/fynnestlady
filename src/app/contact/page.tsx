@@ -2,10 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Clock,
+  Droplets,
   MapPin,
   MessageCircle,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { fetchAllProducts } from "@/lib/data/products.server";
 import { isMessageTopic, type MessageTopic } from "@/lib/data/messages";
@@ -123,7 +123,7 @@ export default async function ContactPage({
                     className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white"
                     aria-hidden="true"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <Droplets className="h-4 w-4" />
                   </span>
                   <div>
                     <p className="m-0 text-[14px] font-semibold text-[#111111]">
@@ -144,11 +144,11 @@ export default async function ContactPage({
                   </span>
                   <div>
                     <p className="m-0 text-[14px] font-semibold text-[#111111]">
-                      Nationwide Ghana Delivery
+                      Ghana &amp; International Delivery
                     </p>
                     <p className="m-0 text-[13px] text-[#666666]">
-                      Questions about dispatch timelines, Accra delivery, or
-                      regional couriers.
+                      Questions about dispatch timelines in Accra, nationwide
+                      Ghana delivery, or international shipping worldwide.
                     </p>
                   </div>
                 </li>

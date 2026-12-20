@@ -87,7 +87,7 @@ function mapSupabaseRowToProduct(row: SupabaseProductRow): Product {
     howToUse: row.how_to_use ?? [],
     warnings: row.warnings || "For external use only.",
     delivery:
-      row.delivery || "Available for nationwide delivery across Ghana.",
+      row.delivery || "Available for nationwide delivery across Ghana and international shipping worldwide.",
     variants,
     fixture: row.is_fixture ?? false,
   };

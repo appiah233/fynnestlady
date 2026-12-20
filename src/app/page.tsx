@@ -13,7 +13,7 @@ export default async function HomePage() {
       <CatalogBrowser
         products={products}
         heading="Fynnestlady Skincare"
-        subtitle="Explore verified, herbal-inspired body care, moisturisers, cleansers, and toners crafted for your radiant glow across Ghana."
+        subtitle="Explore verified, herbal-inspired body care, moisturisers, cleansers, and toners delivered across Ghana and internationally."
         showBreadcrumb
       />
 

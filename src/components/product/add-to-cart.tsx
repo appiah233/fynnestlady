@@ -7,11 +7,11 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Droplets,
+  Globe,
   MessageCircle,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
-  Truck,
 } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
 import { type Product } from "@/lib/data/products";
@@ -80,9 +80,14 @@ export function AddToCart({ product }: { product: Product }) {
           {formatPrice(activePrice)}
         </span>
         {activeCompareAt && activeCompareAt > activePrice && (
-          <span className="text-[16px] font-normal text-[#999999] line-through">
-            {formatPrice(activeCompareAt)}
-          </span>
+          <>
+            <span className="text-[16px] font-normal text-[#999999] line-through">
+              {formatPrice(activeCompareAt)}
+            </span>
+            <span className="rounded-full bg-[#f7eaf0] px-2.5 py-0.5 text-[12px] font-semibold text-[#7c184a]">
+              -{Math.round(((activeCompareAt - activePrice) / activeCompareAt) * 100)}%
+            </span>
+          </>
         )}
         <span
           className={[
@@ -125,7 +130,7 @@ export function AddToCart({ product }: { product: Product }) {
               aria-hidden="true"
             >
               {index === 0 ? (
-                <Sparkles className="h-4 w-4" />
+                <Droplets className="h-4 w-4" />
               ) : index === 1 ? (
                 <ShieldCheck className="h-4 w-4" />
               ) : (
@@ -281,12 +286,12 @@ export function AddToCart({ product }: { product: Product }) {
           </span>
         </div>
         <div className="flex flex-col items-center gap-1.5 px-2">
-          <Truck
+          <Globe
             className="h-5 w-5 stroke-[1.6] text-[#111111]"
             aria-hidden="true"
           />
           <span className="text-[12px] font-normal text-[#666666]">
-            Ghana Delivery
+            Ghana &amp; Worldwide
           </span>
         </div>
         <Link

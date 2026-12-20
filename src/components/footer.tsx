@@ -28,8 +28,8 @@ export function Footer() {
             Stay connected with Fynnestlady
           </h2>
           <p className="mx-auto m-0 mt-2 max-w-[34rem] text-[14px] font-light text-white/80 sm:text-[15px]">
-            Get skincare guidance, product restocks, and personal support across
-            Ghana
+            Get skincare guidance, product restocks, and personal support in
+            Ghana &amp; worldwide
           </p>
 
           <div className="mx-auto mt-7 flex max-w-[460px] items-stretch gap-1.5 overflow-hidden rounded-full border border-white/15 bg-white/95 p-1.5 shadow-lg backdrop-blur-md">

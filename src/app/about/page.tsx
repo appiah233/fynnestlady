@@ -1,16 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MessageCircle, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, Award, MessageCircle, ShieldCheck, UserCheck } from "lucide-react";
 
 export const metadata = {
   title: "Our Approach | Fynnestlady Skincare",
   description:
-    "12 years of experience in acne-focused skincare, complexion improvement, and personalised skincare solutions across Ghana.",
+    "12 years of experience in acne-focused skincare, complexion improvement, and personalised skincare solutions across Ghana and internationally.",
 };
 
 const PRINCIPLES = [
   {
-    icon: Sparkles,
+    icon: Award,
     title: "Experience That Matters",
     body: "With 12 years in skincare, we bring experience and a focused approach to helping customers navigate their skincare concerns.",
   },
@@ -195,7 +195,8 @@ export default function AboutPage() {
               </h2>
               <p className="m-0 text-[15px] leading-relaxed text-[#555555]">
                 Explore our verified formulations or message our team for
-                personalised skincare recommendations across Ghana.
+                personalised skincare recommendations across Ghana and
+                internationally.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">

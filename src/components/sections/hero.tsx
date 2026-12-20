@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MessageCircle, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, Droplets, MessageCircle, ShieldCheck, Truck } from "lucide-react";
 
 export function HeroSection() {
   return (
@@ -89,7 +89,7 @@ export function HeroSection() {
                 />
                 <div>
                   <dt className="text-caption font-bold text-ink">
-                    Nationwide Ghana Delivery
+                    Ghana &amp; International Delivery
                   </dt>
                   <dd className="m-0 text-[0.75rem] text-ink-muted">
                     Reliable doorstep dispatch
@@ -111,7 +111,7 @@ export function HeroSection() {
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Sparkles
+                <Droplets
                   className="mt-0.5 h-4 w-4 shrink-0 text-accent"
                   aria-hidden="true"
                 />

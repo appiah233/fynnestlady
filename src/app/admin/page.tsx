@@ -6,15 +6,16 @@ import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { getAdminSession } from "@/lib/auth/admin.server";
 import {
   listCustomerMessages,
+  listDiscounts,
   listManagedProducts,
 } from "@/lib/data/store.server";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Admin Dashboard — Fynnestlady Skincare",
+  title: "Fynnestlady Control House — Admin Dashboard",
   description:
-    "Manage Fynnestlady Skincare product listings, stock status, and customer messages.",
+    "Manage Fynnestlady Skincare product listings, image uploads, promo discounts, and customer messages.",
 };
 
 export default async function AdminPage() {
@@ -24,41 +25,46 @@ export default async function AdminPage() {
     const isForbidden = session.reason === "forbidden";
 
     return (
-      <section className="container-page py-12 sm:py-20">
-        <div className="mx-auto max-w-lg rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-md sm:p-10">
+      <section className="container-page py-14 sm:py-24">
+        <div className="mx-auto max-w-lg rounded-[14px] border border-[#eeeeee] bg-white p-7 shadow-sm sm:p-10">
           <div className="flex flex-col items-center text-center">
-            <div className="mb-5 rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--surface-panel)] p-2 shadow-sm">
-              <Logo width={64} height={64} />
+            <div className="mb-5 rounded-full border border-[#eeeeee] bg-white p-2.5 shadow-sm">
+              <Logo width={56} height={56} className="rounded-full" />
             </div>
 
-            <p className="home-eyebrow mb-2">Fynnestlady Admin Portal</p>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#7c184a]">
+              Fynnestlady Control House
+            </p>
 
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[var(--primary-soft)] px-3.5 py-1.5 text-xs font-bold text-[var(--primary)]">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#eeeeee] bg-[#fafafa] px-3.5 py-1.5 text-xs font-semibold text-[#111111]">
               {isForbidden ? (
                 <>
-                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                  <ShieldAlert
+                    className="h-4 w-4 text-[#7c184a]"
+                    aria-hidden="true"
+                  />
                   <span>Account Not Authorized</span>
                 </>
               ) : (
                 <>
-                  <Lock className="h-4 w-4" aria-hidden="true" />
-                  <span>Sign-In Required</span>
+                  <Lock className="h-4 w-4 text-[#7c184a]" aria-hidden="true" />
+                  <span>Admin Sign-In Required</span>
                 </>
               )}
             </div>
 
-            <h1 className="font-display text-heading mb-3 text-[var(--foreground)]">
-              {isForbidden ? "Access Restricted" : "Admin Sign-In Required"}
+            <h1 className="text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl">
+              {isForbidden ? "Access Restricted" : "Sign In to Control House"}
             </h1>
 
-            <p className="text-body-sm mb-6 text-[var(--muted-foreground)]">
+            <p className="mt-3 text-sm leading-relaxed text-[#666666]">
               {isForbidden ? (
                 <>
                   Your account
                   {session.email ? (
                     <>
                       {" "}
-                      (<strong className="text-[var(--foreground)]">{session.email}</strong>)
+                      (<strong className="text-[#111111]">{session.email}</strong>)
                     </>
                   ) : null}{" "}
                   is signed in, but it does not have admin permissions or is not
@@ -66,27 +72,29 @@ export default async function AdminPage() {
                   owner to request access.
                 </>
               ) : (
-                "Please sign in with an authorized Fynnestlady administrator account to manage product listings and customer messages."
+                "Sign in with an authorized Fynnestlady administrator account to manage product listings, image uploads, promo discounts, and customer inquiries."
               )}
             </p>
 
-            <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
+            <div className="mt-7 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
               {!isForbidden && (
                 <Link
                   href="/sign-in"
-                  className="ui-button w-full sm:w-auto"
-                  data-variant="primary"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#111111] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#7c184a] hover:text-white sm:w-auto"
                 >
                   Sign In to Admin
                 </Link>
               )}
               <Link
                 href="/shop"
-                className="ui-button w-full sm:w-auto"
-                data-variant={isForbidden ? "primary" : "secondary"}
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition-colors sm:w-auto ${
+                  isForbidden
+                    ? "bg-[#111111] text-white hover:bg-[#7c184a] hover:text-white"
+                    : "border border-[#dddddd] bg-white text-[#111111] hover:border-[#111111] hover:text-[#111111]"
+                }`}
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to Shop
+                <span>Back to Shop</span>
               </Link>
             </div>
           </div>
@@ -95,15 +103,17 @@ export default async function AdminPage() {
     );
   }
 
-  const [products, messages] = await Promise.all([
+  const [products, messages, discounts] = await Promise.all([
     listManagedProducts(),
     listCustomerMessages(),
+    listDiscounts(),
   ]);
 
   return (
     <AdminDashboard
       initialProducts={products}
       initialMessages={messages}
+      initialDiscounts={discounts}
       sessionMode={session.mode}
       adminEmail={session.email ?? null}
     />

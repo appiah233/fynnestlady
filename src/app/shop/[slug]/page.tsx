@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, MessageCircle, Sparkles } from "lucide-react";
+import { ChevronRight, Droplets, MessageCircle } from "lucide-react";
 import { CONCERN_LABELS } from "@/lib/data/products";
 import {
   fetchProductBySlug,
@@ -107,7 +107,7 @@ export default async function ProductPage({
                     href={`/shop?category=${encodeURIComponent(product.category)}`}
                     className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#f1dfc5] bg-[#fffaf2] px-2.5 py-1 text-[12px] font-medium !text-[#9a5f14] no-underline transition-colors hover:bg-[#fdf1dc]"
                   >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
                       {product.category}
                       {primaryConcernLabel ? ` · ${primaryConcernLabel}` : ""}
