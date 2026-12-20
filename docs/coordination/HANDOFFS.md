@@ -195,3 +195,7 @@ Risks: No hosted credential was provisioned. An app-admin without database membe
 Blockers: Independent DatabaseAgent and SecurityAgent review; follow docs/testing/CUSTOMER_INBOX_STAGING.md; #65 also still needs durable product management verification.
 Next owner: Independent reviewers and owner-approved staging operator.
 Next action: Review the additive migration and provision isolated staging credentials, then verify with a synthetic inquiry; do not close #65 based on this draft.
+
+## Issue #78 — Production Catalogue Fallback & Main-to-Dev Sync
+
+- Synchronized \main\ release commit \1b158a\ (PR #74) into \dev\ while preserving PR #75, #76, #77, and #79 (\src/lib/data/products.server.ts\ resilient fallback and \src/app/error.tsx\) so release PR #80 (\dev\ -> \main\) merges cleanly without conflicts.
