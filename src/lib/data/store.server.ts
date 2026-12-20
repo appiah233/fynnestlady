@@ -230,12 +230,12 @@ async function withStoreWrite<T>(
 }
 
 function slugify(value: string): string {
-  const base = value
+  const parts = value
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return base || "product";
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  return parts.join("-") || "product";
 }
 
 function isSafeImagePath(image: string): boolean {

@@ -79,17 +79,17 @@ export function Header() {
 
       {/* Exact 80px Jet-Black Main Navbar */}
       <div className="h-20 bg-[#000000] text-white">
-        <div className="container-page flex h-full items-center justify-between gap-4">
+        <div className="container-page flex h-full items-center justify-between gap-2 sm:gap-4">
           {/* Left: Brand emblem pill + Outfit wordmark */}
           <Link
             href="/"
             aria-label="Fynnestlady Skincare home"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2.5 no-underline hover:text-white"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 no-underline hover:text-white sm:gap-2.5"
           >
-            <span className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white p-0.5">
+            <span className="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 sm:h-10 sm:w-10">
               <Logo width={36} height={36} />
             </span>
-            <span className="text-[22px] font-semibold tracking-tight text-white">
+            <span className="text-[17px] font-semibold tracking-tight text-white sm:text-[22px]">
               Fynnestlady
             </span>
           </Link>
@@ -120,11 +120,11 @@ export function Header() {
           </nav>
 
           {/* Right: Crisp outline icons */}
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             <Link
               href="/shop#catalog-search"
               aria-label="Search skincare products"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75"
+              className="hidden h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75 sm:inline-flex"
             >
               <Search className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
             </Link>
