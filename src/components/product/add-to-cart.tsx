@@ -225,13 +225,13 @@ export function AddToCart({ product }: { product: Product }) {
         </div>
       </div>
 
-      {/* Oraimo-Style Dual Pill CTA Buttons */}
+      {/* Oraimo-Style Dual Pill CTA Buttons (56px height matching Oraimo PDP) */}
       <div ref={ctaRef} className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
         <button
           type="button"
           onClick={handleAdd}
           disabled={!inStock}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#111111] bg-white px-6 text-[15px] font-medium text-[#111111] transition-all duration-200 hover:bg-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full border border-[#000000] bg-white px-6 text-[16px] font-medium text-[#000000] transition-all duration-200 hover:bg-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {added ? (
             <>
@@ -250,7 +250,7 @@ export function AddToCart({ product }: { product: Product }) {
           type="button"
           onClick={handleBuyNow}
           disabled={!inStock}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-[15px] font-medium text-white transition-all duration-200 hover:bg-[#7c184a] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#000000] px-6 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#7c184a] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>Buy It Now &middot; {formatPrice(activePrice * quantity)}</span>
         </button>

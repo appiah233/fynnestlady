@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
   Search,
@@ -14,6 +14,8 @@ import {
 import { Show, UserButton } from "@clerk/nextjs";
 import { Logo } from "@/components/ui/logo";
 import { useCart } from "@/components/cart-provider";
+import { VERIFIED_PRODUCTS } from "@/lib/data/products";
+import { formatPrice } from "@/lib/utils";
 import { isClerkConfigured } from "@/lib/env";
 
 const NAV_LINKS = [
@@ -28,9 +30,36 @@ const NAV_LINKS = [
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const { itemCount } = useCart();
   const clerkReady = isClerkConfigured();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const searchMatches = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return VERIFIED_PRODUCTS.slice(0, 4);
+    return VERIFIED_PRODUCTS.filter((p) => {
+      const hay = [
+        p.name,
+        p.subtitle ?? "",
+        p.category,
+        ...p.keyIngredients,
+        ...p.concerns,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    }).slice(0, 5);
+  }, [searchTerm]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchTerm.trim();
+    setSearchOpen(false);
+    router.push(q ? `/shop?q=${encodeURIComponent(q)}` : "/shop");
+  };
 
   const isActivePath = (href: string) => {
     if (href.includes("?")) return false;
@@ -121,13 +150,23 @@ export function Header() {
 
           {/* Right: Crisp outline icons */}
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
-            <Link
-              href="/shop#catalog-search"
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((prev) => !prev);
+                setMobileOpen(false);
+              }}
+              aria-expanded={searchOpen}
+              aria-controls="header-search-overlay"
               aria-label="Search skincare products"
-              className="hidden h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-colors hover:text-white/75 sm:inline-flex"
+              className="hidden h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:text-white/75 sm:inline-flex"
             >
-              <Search className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
-            </Link>
+              {searchOpen ? (
+                <X className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
+              ) : (
+                <Search className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
+              )}
+            </button>
 
             <Link
               href="/cart"
@@ -194,6 +233,79 @@ export function Header() {
             </button>
           </div>
         </div>
+
+        {/* Oraimo-Style Instant Search Overlay */}
+        {searchOpen && (
+          <div
+            id="header-search-overlay"
+            className="border-b border-[#eeeeee] bg-white text-[#111111] shadow-lg"
+          >
+            <div className="container-page py-5">
+              <form
+                onSubmit={handleSearchSubmit}
+                className="mx-auto flex max-w-[720px] items-center gap-3"
+                role="search"
+              >
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#777777]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    autoFocus
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setSearchOpen(false);
+                    }}
+                    placeholder="Search Fynnestlady skincare, ingredients, or concerns…"
+                    className="h-11 w-full rounded-full border border-[#dddddd] bg-[#f9f9f9] pl-10 pr-4 text-[14px] text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#111111] px-6 text-[14px] font-medium text-white transition-colors hover:bg-[#7c184a]"
+                >
+                  Search
+                </button>
+              </form>
+
+              <div className="mx-auto mt-4 max-w-[720px]">
+                <p className="m-0 mb-2 text-[12px] font-medium uppercase tracking-wider text-[#888888]">
+                  {searchTerm.trim()
+                    ? "Matching Products"
+                    : "Popular Formulations"}
+                </p>
+                {searchMatches.length > 0 ? (
+                  <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+                    {searchMatches.map((product) => (
+                      <li key={product.id}>
+                        <Link
+                          href={`/shop/${product.slug}`}
+                          onClick={() => setSearchOpen(false)}
+                          className="flex items-center justify-between gap-3 rounded-[8px] border border-[#eeeeee] bg-[#fafafa] px-3.5 py-2.5 text-[14px] text-[#111111] no-underline transition-colors hover:border-[#111111] hover:bg-white"
+                        >
+                          <span className="truncate font-medium">
+                            {product.name}
+                          </span>
+                          <span className="shrink-0 text-[13px] font-semibold text-[#7c184a]">
+                            {formatPrice(product.price)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="m-0 text-[13px] text-[#666666]">
+                    No products matched &ldquo;{searchTerm}&rdquo;. Press Search
+                    to browse the full catalog.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Mobile collapsible drawer */}
         {mobileOpen && (

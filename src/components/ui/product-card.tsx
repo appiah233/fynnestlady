@@ -140,7 +140,7 @@ export function ProductCard({ product }: { product: Product }) {
 
       {/* Content (item-content) */}
       <div className="flex flex-1 flex-col gap-2 p-3.5">
-        <h3 className="m-0 line-clamp-2 text-[15px] font-medium leading-[1.35] text-[#111111]">
+        <h3 className="m-0 line-clamp-2 text-[16px] font-normal leading-[1.32] text-[#222222] sm:text-[18px]">
           <Link
             href={`/shop/${product.slug}`}
             className="no-underline transition-colors hover:text-[#7c184a]"

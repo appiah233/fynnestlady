@@ -1,19 +1,14 @@
 import { notFound } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
-import {
-  ChevronRight,
-  MessageCircle,
-  ShieldAlert,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { ChevronRight, MessageCircle, Sparkles } from "lucide-react";
 import { CONCERN_LABELS } from "@/lib/data/products";
 import {
   fetchProductBySlug,
   fetchAllProducts,
 } from "@/lib/data/products.server";
 import { AddToCart } from "@/components/product/add-to-cart";
+import { ProductGallery } from "@/components/product/product-gallery";
+import { ProductTabs } from "@/components/product/product-tabs";
 import { ProductCard } from "@/components/ui/product-card";
 
 export const dynamic = "force-dynamic";
@@ -32,10 +27,6 @@ export default async function ProductPage({
   if (!product) {
     notFound();
   }
-
-  const warningsText = Array.isArray(product.warnings)
-    ? product.warnings.join(" ")
-    : product.warnings;
 
   const primaryConcernLabel = product.concerns[0]
     ? CONCERN_LABELS[product.concerns[0]]
@@ -90,65 +81,17 @@ export default async function ProductPage({
       <section className="py-8 sm:py-10 lg:py-12">
         <div className="container-page">
           <div className="mx-auto grid max-w-[1360px] items-start gap-8 lg:grid-cols-12 lg:gap-12">
-            {/* Left Sticky Square Gallery (capped cleanly so it never explodes on 1920px) */}
-            <div className="space-y-4 lg:sticky lg:top-28 lg:col-span-5">
-              <div className="relative mx-auto aspect-square w-full max-w-[560px] overflow-hidden rounded-[12px] border border-[#eeeeee] bg-[#f3f4f6]">
-                <Image
-                  src={product.image}
-                  alt={product.name}
-                  fill
-                  priority
-                  quality={95}
-                  sizes="(max-width: 1023px) 100vw, 560px"
-                  className="object-cover object-center"
-                />
-                {product.badge && (
-                  <span
-                    className={[
-                      "absolute top-3.5 left-3.5 rounded-full px-3 py-1 text-[11px] font-semibold text-white",
-                      product.badge === "bestseller"
-                        ? "bg-[#7c184a]"
-                        : product.badge === "new"
-                          ? "bg-[#8a651c]"
-                          : "bg-[#111111]",
-                    ].join(" ")}
-                  >
-                    {product.badge === "bestseller"
-                      ? "Bestseller"
-                      : product.badge === "new"
-                        ? "New"
-                        : "Limited"}
-                  </span>
-                )}
-              </div>
-
-              {/* Thumbnail Strip matching Oraimo PDP */}
-              <div className="mx-auto flex max-w-[560px] items-center gap-3">
-                <div className="relative h-20 w-20 overflow-hidden rounded-[8px] border-2 border-[#111111] bg-[#f3f4f6]">
-                  <Image
-                    src={product.image}
-                    alt={`${product.name} main view`}
-                    fill
-                    sizes="80px"
-                    className="object-cover object-center"
-                  />
-                </div>
-                <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-[8px] border border-[#eeeeee] bg-white p-2">
-                  <Image
-                    src="/brand/fynnestlady-logo.jpeg"
-                    alt="Fynnestlady Skincare official product"
-                    width={64}
-                    height={64}
-                    className="object-contain"
-                  />
-                </div>
-              </div>
-            </div>
+            {/* Left Interactive Sticky Square Gallery */}
+            <ProductGallery
+              productName={product.name}
+              image={product.image}
+              badge={product.badge}
+            />
 
             {/* Right Buy Box Column */}
             <div className="space-y-5 lg:col-span-7">
               <div className="space-y-3">
-                <h1 className="m-0 text-[26px] font-semibold leading-[1.18] tracking-[-0.02em] text-[#111111] sm:text-[32px]">
+                <h1 className="m-0 text-[28px] font-bold leading-[1.16] tracking-[-0.02em] text-[#111111] sm:text-[35px]">
                   {product.name}
                 </h1>
 
@@ -188,101 +131,11 @@ export default async function ProductPage({
         </div>
       </section>
 
-      {/* Structured Product Information Section */}
+      {/* Oraimo-Style Tabbed Product Details & Specifications */}
       <section className="border-t border-[#eeeeee] bg-[#f9f9f9] py-12 sm:py-16">
         <div className="container-page">
-          <div className="mx-auto max-w-[1360px] space-y-8">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e5e5e5] pb-4">
-              <div>
-                <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#7c184a]">
-                  Formulation &amp; Usage
-                </p>
-                <h2 className="m-0 mt-1 text-[24px] font-semibold tracking-[-0.02em] text-[#111111]">
-                  Product Details
-                </h2>
-              </div>
-              <p className="m-0 text-[13px] text-[#666666]">
-                Suitable for:{" "}
-                <span className="font-medium capitalize text-[#111111]">
-                  {product.skinTypes.join(", ")} skin
-                </span>
-              </p>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2">
-              {/* Overview & Description */}
-              <div className="rounded-[12px] border border-[#eeeeee] bg-white p-6 space-y-3">
-                <h3 className="m-0 text-[16px] font-semibold text-[#111111]">
-                  About {product.name}
-                </h3>
-                <p className="m-0 text-[14px] leading-relaxed text-[#555555]">
-                  {product.description}
-                </p>
-                {product.concerns.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {product.concerns.map((concern) => (
-                      <Link
-                        key={concern}
-                        href={`/shop?concern=${concern}`}
-                        className="rounded-full border border-[#eeeeee] bg-[#f9f9f9] px-3 py-1 text-[12px] font-medium text-[#333333] no-underline transition-colors hover:border-[#7c184a] hover:text-[#7c184a]"
-                      >
-                        {CONCERN_LABELS[concern]}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Key Ingredients */}
-              <div className="rounded-[12px] border border-[#eeeeee] bg-white p-6 space-y-3">
-                <h3 className="m-0 text-[16px] font-semibold text-[#111111]">
-                  Key Ingredients
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {product.keyIngredients.map((ingredient) => (
-                    <span
-                      key={ingredient}
-                      className="rounded-[8px] border border-[#eeeeee] bg-[#f7f7f7] px-3 py-1.5 text-[13px] font-medium text-[#222222]"
-                    >
-                      {ingredient}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* How to Use */}
-              <div className="rounded-[12px] border border-[#eeeeee] bg-white p-6 space-y-3">
-                <h3 className="m-0 text-[16px] font-semibold text-[#111111]">
-                  How to Use
-                </h3>
-                <ol className="m-0 space-y-2.5 pl-5 text-[14px] leading-relaxed text-[#555555]">
-                  {product.howToUse.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </div>
-
-              {/* Safety & Delivery */}
-              <div className="rounded-[12px] border border-[#eeeeee] bg-white p-6 space-y-4">
-                <h3 className="m-0 text-[16px] font-semibold text-[#111111]">
-                  Safety &amp; Delivery
-                </h3>
-                <div className="flex items-start gap-3 text-[14px] leading-relaxed text-[#555555]">
-                  <ShieldAlert
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#8a651c]"
-                    aria-hidden="true"
-                  />
-                  <p className="m-0">{warningsText}</p>
-                </div>
-                <div className="flex items-start gap-3 text-[14px] leading-relaxed text-[#555555]">
-                  <Truck
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#7c184a]"
-                    aria-hidden="true"
-                  />
-                  <p className="m-0">{product.delivery}</p>
-                </div>
-              </div>
-            </div>
+          <div className="mx-auto max-w-[1360px]">
+            <ProductTabs product={product} />
           </div>
         </div>
       </section>
