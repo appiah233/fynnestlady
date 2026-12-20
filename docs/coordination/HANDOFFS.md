@@ -161,3 +161,15 @@ Next action: Verify direct preview navigation and Clerk sign-in with a test acco
 GitHub's aggregate unstable state can reflect the merge job's own pending check. The dev eligibility predicate now permits that advisory state only with confirmed mergeability, open/ready dev PR, passing named checks, current evidence, and no review blockers or kill switch. The CLI still requires its final-review check and independent exact-head human approval, passes the reviewed head SHA to GitHub, and does not bypass branch protection. Unknown, blocked, behind, and conflicting states still stop.
 Evidence: npm test passed 22 tests, including the unstable-state regression and rejection matrix. The disposable PostgreSQL test skipped because no test database URL was configured; no data changes. git diff --check passed.
 Risk/rollback: if GitHub declines an attempted protected merge, retain the block and inspect the exact reason; never override protection. Revert the issue #72 squash on dev if necessary. The running workflow uses trusted dev, so the behavior will not change until the protected PR lands. Next: independent exact-head review and CI, no production promotion.
+
+## 2026-12-20 — Dexta — #65 catalogue mutation safety
+
+Task ID: #65 catalogue mutation safety
+Branch: fix/65-catalogue-write-safety
+Completed: Storefront/admin HTTP routes reject deployed catalogue writes and uploads rather than use process-local fixture files. Unconfigured local Next development remains writable for synthetic demos.
+Evidence: On local Next with the Vercel flag set, product POST, PATCH and DELETE and upload POST all returned 503 with private/no-store and an explicit not-saved message; no local data directory or upload directory appeared.
+Tests: Lint, typecheck and Node suite passed (37 pass, 1 disposable database test skipped; full DB gate still required when persistence changes). No production access or mutation.
+Risks: This is containment, not durable admin CRUD. An authorized admin cannot save these operations in deployed environments until a reviewed backend replaces the fixture store.
+Blockers: The anonymous catalogue is deliberately read-only. Plan product+variant authoring as one atomic transaction under independently verified Clerk membership, unpublish rather than delete history, define an explicit default variant, and reconcile product_variants.stock with authoritative inventory and append-only movements. Decide the image bucket publication/lifecycle with Security and Product before adding permissions.
+Decisions required: Have the product owner confirm publish/archive semantics and catalogue facts before enabling live writes; get Database/Security review without changing public write privileges.
+Next owner: Architecture, Database, Security, Product and independent Testing before any catalogue activation.
