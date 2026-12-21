@@ -2,10 +2,10 @@ name: Bot sync stale PR branches
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
     types: [opened, reopened, synchronize, ready_for_review, edited]
   push:
-    branches: [dev]
+    branches: [dev, main]
 
 permissions: {}
 
@@ -31,11 +31,12 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
-      - name: Merge dev into eligible stale feature branches and report conflicts
+      - name: Update out-of-date PR branches against their base branch and report conflicts
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
           BOT_PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node --input-type=module <<'NODE'
@@ -66,12 +67,18 @@ jobs:
 
           async function pullRequests() {
             if (process.env.BOT_PR_NUMBER) return [await api(`pulls/${process.env.BOT_PR_NUMBER}`)];
+            const bases = ['dev', 'main'].includes(process.env.GITHUB_REF_NAME)
+              ? [process.env.GITHUB_REF_NAME]
+              : ['dev', 'main'];
             const all = [];
-            for (let page = 1; ; page++) {
-              const batch = await api(`pulls?state=open&base=dev&per_page=100&page=${page}`);
-              all.push(...batch);
-              if (batch.length < 100) return all;
+            for (const base of bases) {
+              for (let page = 1; ; page++) {
+                const batch = await api(`pulls?state=open&base=${encodeURIComponent(base)}&per_page=100&page=${page}`);
+                all.push(...batch);
+                if (batch.length < 100) break;
+              }
             }
+            return all;
           }
 
           async function settledPull(number) {
@@ -81,6 +88,11 @@ jobs:
               pr = await api(`pulls/${number}`);
             }
             return pr;
+          }
+
+          async function isBehindBase(pr) {
+            const comparison = await api(`compare/${encodeURIComponent(pr.base.ref)}...${encodeURIComponent(pr.head.sha)}`);
+            return Number(comparison.behind_by || 0);
           }
 
           async function allComments(number) {
@@ -93,19 +105,25 @@ jobs:
           }
 
           const candidates = await pullRequests();
-          const eligible = candidates.filter(pr =>
-            pr.state === 'open' && !pr.draft && pr.base?.ref === 'dev' &&
-            pr.head?.repo?.full_name === repository &&
-            /^(?:feature|fix|security|chore)\/\d+-[a-z0-9][a-z0-9-]*$/i.test(pr.head.ref || '')
-          );
+          const eligible = candidates.filter(pr => {
+            if (pr.state !== 'open' || pr.head?.repo?.full_name !== repository) return false;
+            if (pr.base?.ref === 'dev') {
+              return /^(?:feature|fix|security|chore)\/\d+-[a-z0-9][a-z0-9-]*$/i.test(pr.head.ref || '');
+            }
+            if (pr.base?.ref === 'main') {
+              return pr.head?.ref === 'dev';
+            }
+            return false;
+          });
           const synced = [];
           const conflicts = [];
           const failures = [];
 
           for (let pr of eligible) {
             pr = await settledPull(pr.number);
-            if (pr.mergeable_state !== 'behind') {
-              console.log(`PR #${pr.number}: no sync needed (${pr.mergeable_state || 'unknown'}).`);
+            const behindBy = await isBehindBase(pr);
+            if (behindBy <= 0 && pr.mergeable_state !== 'behind') {
+              console.log(`PR #${pr.number}: already up to date with ${pr.base.ref} (${pr.mergeable_state || 'unknown'}).`);
               continue;
             }
 
@@ -113,27 +131,30 @@ jobs:
             try {
               await api(`pulls/${pr.number}/update-branch`, 'PUT', { expected_head_sha: expectedHead });
               synced.push(pr.number);
-              console.log(`PR #${pr.number}: merged latest dev into the feature branch; synchronize will rerun CI.`);
+              console.log(`PR #${pr.number}: updated branch with latest ${pr.base.ref} (was ${behindBy} commit(s) behind); synchronize will rerun CI.`);
             } catch (error) {
               const latest = await settledPull(pr.number);
               if (latest.head?.sha !== expectedHead) {
                 console.log(`PR #${pr.number}: head changed during the update; it will be re-evaluated on the next event.`);
                 continue;
               }
-              if (latest.mergeable_state === 'dirty' || latest.mergeable === false) {
+              if (error.status === 422 || latest.mergeable_state === 'dirty' || latest.mergeable === false) {
                 const marker = `<!-- fynnestlady-branch-sync-conflict:${expectedHead} -->`;
                 const comments = await allComments(pr.number);
                 if (!comments.some(comment => (comment.body || '').includes(marker))) {
                   await api(`issues/${pr.number}/comments`, 'POST', {
-                    body: `${marker}\nThe bot could not merge the latest \`dev\` changes into this feature branch because GitHub reports merge conflicts. Resolve the conflicts on the branch; after it is updated, the normal CI checks will run again. The bot did not force-push or alter the branch.`,
+                    body: `${marker}\n### ⚠️ Branch Sync Conflict Detected\n\nThe bot could not automatically update \`${pr.head.ref}\` with the latest \`${pr.base.ref}\` changes because GitHub reports merge conflicts.\n\n**Fix:** Run \`git fetch origin ${pr.base.ref} && git merge origin/${pr.base.ref}\` locally, resolve the conflict markers, and push the updated branch so CI and \`FynnestladyPRBot\` can re-run automatically.`,
                   });
                 }
                 conflicts.push(pr.number);
-                console.log(`PR #${pr.number}: conflicts with dev; left an explanatory comment.`);
-              } else if (latest.mergeable_state !== 'behind') {
-                console.log(`PR #${pr.number}: sync no longer needed (${latest.mergeable_state || 'unknown'}).`);
+                console.log(`PR #${pr.number}: conflicts with ${pr.base.ref}; left an actionable fix comment.`);
               } else {
-                failures.push(`PR #${pr.number}: ${error.message}`);
+                const stillBehind = await isBehindBase(latest);
+                if (stillBehind <= 0) {
+                  console.log(`PR #${pr.number}: sync no longer needed.`);
+                } else {
+                  failures.push(`PR #${pr.number}: ${error.message}`);
+                }
               }
             }
           }
