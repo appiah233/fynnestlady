@@ -104,8 +104,8 @@ export default function CartPage() {
                 </Link>
               </div>
 
-              <div className="grid gap-8 lg:grid-cols-12">
-                <div className="space-y-4 lg:col-span-8">
+              <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-12">
+                <div className="min-w-0 space-y-4 lg:col-span-8">
                   {items.map((item) => {
                     const variant = item.product.variants.find(
                       (v) => v.id === item.variantId,
@@ -124,7 +124,7 @@ export default function CartPage() {
                   })}
                 </div>
 
-                <div className="lg:col-span-4">
+                <div className="min-w-0 lg:col-span-4">
                   <CartTotals total={total} itemCount={itemCount} />
                 </div>
               </div>
@@ -197,7 +197,7 @@ function CartItem({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 border-t border-[#eeeeee] pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#eeeeee] pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
         <div className="inline-flex h-10 items-center rounded-[6px] bg-[#f5f5f5] px-1">
           <button
             type="button"
@@ -298,7 +298,7 @@ function CartTotals({ total, itemCount }: { total: number; itemCount: number }) 
   };
 
   return (
-    <div className="space-y-5 rounded-[12px] border border-[#eeeeee] bg-[#fafafa] p-6 sm:p-7">
+    <div className="min-w-0 space-y-5 rounded-[12px] border border-[#eeeeee] bg-[#fafafa] p-4 min-[375px]:p-6 sm:p-7">
       <h2 className="m-0 text-[18px] font-semibold text-[#111111]">
         Order Summary
       </h2>
@@ -412,7 +412,7 @@ function CartTotals({ total, itemCount }: { total: number; itemCount: number }) 
         Checkout entry point &mdash; Paystack payment integration is next.
       </p>
 
-      <div className="grid grid-cols-2 gap-2 border-t border-[#eeeeee] pt-4 text-[12px] text-[#666666]">
+      <div className="grid grid-cols-1 gap-2 border-t min-[375px]:grid-cols-2 border-[#eeeeee] pt-4 text-[12px] text-[#666666]">
         <div className="flex items-center gap-1.5">
           <Globe className="h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
           <span>Ghana &amp; Worldwide</span>

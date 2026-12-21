@@ -81,6 +81,49 @@ test("readBoundedJson enforces 16 KB cap on both Content-Length and chunked bodi
   assert.equal(okRes.ok, true);
 });
 
+test("bounded JSON stops reading a small synthetic stream at the byte limit", async () => {
+  const encoder = new TextEncoder();
+  const chunks = ['{"a":', '"abcdef', '"}'].map((item) => encoder.encode(item));
+  let reads = 0;
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (reads < chunks.length) controller.enqueue(chunks[reads++]);
+      else controller.close();
+    },
+    cancel() { cancelled = true; },
+  }, { highWaterMark: 0 });
+
+  const request = new Request("https://shop.example.invalid/api/messages", {
+    method: "POST", body: stream, duplex: "half",
+  });
+  assert.deepEqual(await readBoundedJson(request, 8), {
+    ok: false, status: 413, error: "Request payload exceeds the maximum allowed size.",
+  });
+  assert.equal(reads, 2);
+  assert.equal(cancelled, true);
+  assert.equal(stream.locked, false);
+});
+
+test("bounded JSON preserves valid multibyte data split across chunks at the exact byte cap", async () => {
+  const wire = new TextEncoder().encode('{"name":"Éwe 🌱"}');
+  let cursor = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (cursor === wire.byteLength) controller.close();
+      else controller.enqueue(wire.subarray(cursor, ++cursor));
+    },
+  }, { highWaterMark: 0 });
+
+  const request = new Request("https://shop.example.invalid/api/messages", {
+    method: "POST", body: stream, duplex: "half",
+  });
+  assert.deepEqual(await readBoundedJson(request, wire.byteLength), {
+    ok: true, data: { name: "Éwe 🌱" },
+  });
+  assert.equal(stream.locked, false);
+});
+
 test("middleware and public storefront pages enforce DDoS hardening invariants", () => {
   const middlewarePath = path.join(ROOT, "src/middleware.ts");
   const middlewareSrc = fs.readFileSync(middlewarePath, "utf8");

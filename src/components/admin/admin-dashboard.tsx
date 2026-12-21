@@ -15,6 +15,8 @@ import {
   Tag,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { ShopInsightsPanel } from "@/components/admin/shop-insights-panel";
+import type { ShopInsights } from "@/lib/shop-insights";
 import { ProductManager } from "@/components/admin/product-manager";
 import { DiscountManager } from "@/components/admin/discount-manager";
 import { MessageManager } from "@/components/admin/message-manager";
@@ -27,9 +29,10 @@ type AdminTab = "products" | "discounts" | "messages";
 const TAB_ORDER: AdminTab[] = ["products", "discounts", "messages"];
 
 interface AdminDashboardProps {
-  initialProducts: Product[];
+  initialProducts: Product[] | null;
   initialMessages: CustomerMessage[] | null;
   initialDiscounts: DiscountRule[];
+  insights: ShopInsights;
   sessionMode: string;
   adminEmail?: string | null;
 }
@@ -38,10 +41,11 @@ export function AdminDashboard({
   initialProducts,
   initialMessages,
   initialDiscounts,
+  insights,
   sessionMode,
   adminEmail,
 }: AdminDashboardProps) {
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
   const [messages, setMessages] = useState<CustomerMessage[]>(initialMessages ?? []);
   const inboxUnavailable = initialMessages === null;
   const [discounts, setDiscounts] = useState<DiscountRule[]>(initialDiscounts);
@@ -275,6 +279,8 @@ export function AdminDashboard({
           </div>
         </section>
 
+        <ShopInsightsPanel insights={insights} />
+
         {/* 3 Accessible Control Tabs */}
         <div className="rounded-[14px] border border-[#eeeeee] bg-white">
           <div
@@ -364,10 +370,13 @@ export function AdminDashboard({
                 id="panel-products"
                 aria-labelledby="tab-products"
               >
-                <ProductManager
-                  products={products}
-                  onProductsChange={setProducts}
-                />
+                {initialProducts === null ? (
+                  <p role="status" className="rounded-[12px] border border-[#eeeeee] p-5 text-sm text-[#666666]">
+                    Catalogue storage is unavailable. No products can be edited or uploaded right now.
+                  </p>
+                ) : (
+                  <ProductManager products={products} onProductsChange={setProducts} />
+                )}
               </div>
             ) : activeTab === "discounts" ? (
               <div

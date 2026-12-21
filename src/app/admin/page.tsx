@@ -5,6 +5,8 @@ import { Logo } from "@/components/ui/logo";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { getAdminSession } from "@/lib/auth/admin.server";
 import { listDiscounts, listManagedProducts } from "@/lib/data/store.server";
+import { readShopInsights } from "@/lib/data/shop-insights.server";
+import { durableCatalogueEnabled, listDurableProducts } from "@/lib/data/catalogue-durable.server";
 import { listInboxMessages } from "@/lib/data/customer-inbox.server";
 
 export const dynamic = "force-dynamic";
@@ -100,10 +102,13 @@ export default async function AdminPage() {
     );
   }
 
-  const [products, messages, discounts] = await Promise.all([
-    listManagedProducts(),
+  const [products, messages, discounts, insights] = await Promise.all([
+    durableCatalogueEnabled()
+      ? session.mode === "clerk" ? listDurableProducts().catch(() => null) : null
+      : listManagedProducts(),
     listInboxMessages(session).catch(() => null),
     listDiscounts(),
+    readShopInsights(),
   ]);
 
   return (
@@ -111,6 +116,7 @@ export default async function AdminPage() {
       initialProducts={products}
       initialMessages={messages}
       initialDiscounts={discounts}
+      insights={insights}
       sessionMode={session.mode}
       adminEmail={session.email ?? null}
     />
