@@ -38,7 +38,7 @@ export function ShopInsightsConsent() {
   const [choice, setChoice] = useState<Choice>(null);
   const [shown, setShown] = useState(false);
   const seq = useRef(0);
-  const last = useRef("");
+  const lastDispatch = useRef<{ token: string; observedAt: number } | null>(null);
   const enabled = process.env.NEXT_PUBLIC_SHOP_INSIGHTS_ENABLED === "true";
 
   useEffect(() => {
@@ -67,14 +67,21 @@ export function ShopInsightsConsent() {
   useEffect(() => {
     if (!enabled || !visitorPage || hasPrivacySignal() || !choice || choice === "off" || !hydrated || Date.now() - choice.since >= TTL_MS) return;
     const token = choice.id + "|" + path + "|" + (itemCount > 0);
-    if (last.current === token) return;
+    if (lastDispatch.current?.token === token) return;
     const timer = setTimeout(() => {
       try {
         if (JSON.parse(localStorage.getItem(KEY) ?? "null")?.id !== choice.id) return;
       } catch { return; }
-      seq.current = Math.max(Date.now(), seq.current + 1);
-      void send({ kind: "record", id: choice.id, source: choice.source, hasCart: itemCount > 0, observedAt: seq.current })
-        .then((r) => { if (r.ok) last.current = token; }).catch(() => {});
+      const observedAt = Math.max(Date.now(), seq.current + 1);
+      seq.current = observedAt;
+      // Deduplicate dispatched states, not response order: a pending empty
+      // snapshot must not hide a newly refilled cart.
+      lastDispatch.current = { token, observedAt };
+      const allowRetry = () => {
+        if (lastDispatch.current?.observedAt === observedAt) lastDispatch.current = null;
+      };
+      void send({ kind: "record", id: choice.id, source: choice.source, hasCart: itemCount > 0, observedAt })
+        .then((response) => { if (!response.ok) allowRetry(); }).catch(allowRetry);
     }, 300);
     return () => clearTimeout(timer);
   }, [choice, enabled, hydrated, itemCount, path, visitorPage]);
