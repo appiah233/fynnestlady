@@ -11,7 +11,7 @@ import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductTabs } from "@/components/product/product-tabs";
 import { ProductCard } from "@/components/ui/product-card";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function ProductPage({
   params,
