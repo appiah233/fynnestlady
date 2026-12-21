@@ -282,4 +282,215 @@ export function nextRetry(attempts = [], signature) {
   return { allowed: true, reason: 'New bounded attempt' };
 }
 
+/**
+ * Evaluates whether a `dev` -> `main` release PR satisfies all production merge gates.
+ * Only `dev` -> `main` PRs are permitted; feature branches may never auto-merge directly to `main`.
+ * @param {object} [params={}] - Merge evaluation parameters.
+ * @returns {{ok: boolean, reasons: string[]}} Merge eligibility verdict.
+ */
+export function canMergeMain({ pr, checks = {}, killSwitch = false } = {}) {
+  const reasons = [];
+  if (killSwitch) reasons.push('Kill switch enabled');
+  if (pr?.base?.ref !== 'main') reasons.push('Only PRs targeting main can use merge-main');
+  if (pr?.head?.ref !== 'dev') reasons.push('Only dev -> main release PRs can auto-merge to main');
+  if (!pr?.number || pr?.draft || pr?.state !== 'open') reasons.push('PR must be open and ready');
+  for (const check of REQUIRED_CHECKS) if (checks[check] !== 'success') reasons.push(`${check} is not successful`);
+  if (checks['Bot final review'] !== 'success') reasons.push('Bot final review is not successful');
+  if (Array.isArray(pr?.reviews) && pr.reviews.some(r => r?.state === 'CHANGES_REQUESTED')) {
+    reasons.push('Changes requested in review');
+  }
+  if (pr?.mergeable !== true) reasons.push('GitHub has not established mergeability');
+  const mergeState = pr?.mergeable_state;
+  if (mergeState !== 'clean' && mergeState !== 'unstable') {
+    reasons.push(`PR merge state is ${mergeState || 'unknown'}`);
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
+function extractMarkdownSection(body, heading) {
+  const lines = String(body || '').split(/\r?\n/);
+  const target = `# ${heading}`.toLowerCase();
+  const collected = [];
+  let active = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^#{1,2}\s+/.test(trimmed)) {
+      if (active) break;
+      const normalized = trimmed.replace(/^#{1,2}\s+/, '# ').toLowerCase();
+      if (normalized === target) active = true;
+      continue;
+    }
+    if (active) collected.push(line);
+  }
+  return collected.join('\n').trim();
+}
+
+/**
+ * Verifies PR scope against the Fynnestlady design flow and rejects low-quality code,
+ * returning actionable fix guidance for every finding.
+ * @param {object} [params={}]
+ * @param {string[]} [params.changedPaths=[]]
+ * @param {string[]} [params.changedTexts=[]]
+ * @param {string} [params.prBody='']
+ * @param {string} [params.baseRef='']
+ * @param {string} [params.headRef='']
+ * @param {boolean} [params.isDependabot=false]
+ * @returns {{ok: boolean, findings: Array<{category: string, issue: string, fix: string}>}}
+ */
+export function designAndQualityAudit({
+  changedPaths = [],
+  changedTexts = [],
+  prBody = '',
+  baseRef = '',
+  headRef = '',
+  isDependabot = false,
+} = {}) {
+  const findings = [];
+  const add = (category, issue, fix) => findings.push({ category, issue, fix });
+
+  // 1. Branch & release design-flow check
+  if (baseRef === 'main' && headRef && headRef !== 'dev') {
+    add(
+      'design-flow',
+      `Branch \`${headRef}\` targets \`main\` directly instead of flowing through \`dev\`.`,
+      'Retarget this PR to `dev`. Only `dev` -> `main` release PRs may merge into `main`.'
+    );
+  }
+
+  // 2. Scope verification against changed areas
+  if (!isDependabot && prBody) {
+    const scopeSection = extractMarkdownSection(prBody, 'Scope');
+    const securitySection = extractMarkdownSection(prBody, 'Security impact');
+    const scopeCombined = `${scopeSection}\n${securitySection}`.toLowerCase();
+
+    if (scopeSection && scopeSection.length < 15) {
+      add(
+        'scope',
+        'PR `# Scope` section is too brief to verify alignment with the changed files.',
+        'Expand `# Scope` to clearly list the affected routes, components, APIs, or workflows.'
+      );
+    }
+
+    const sensitiveAreas = [
+      {
+        label: 'API routes (`src/app/api/`)',
+        match: p => p.startsWith('src/app/api/'),
+        keywords: ['api', 'route', 'endpoint', 'handler', 'admin', 'message', 'discount', 'product', 'upload', 'checkout'],
+      },
+      {
+        label: 'database migrations (`supabase/migrations/`)',
+        match: p => p.startsWith('supabase/migrations/'),
+        keywords: ['migration', 'sql', 'supabase', 'database', 'table', 'rls', 'schema'],
+      },
+      {
+        label: 'GitHub Actions workflows (`.github/workflows/`)',
+        match: p => p.startsWith('.github/workflows/'),
+        keywords: ['workflow', 'github', 'action', 'bot', 'ci', 'gate', 'merge', 'inspection'],
+      },
+      {
+        label: 'edge security / Next.js config (`src/middleware.ts` or `next.config.*`)',
+        match: p => p === 'src/middleware.ts' || p.startsWith('next.config.'),
+        keywords: ['middleware', 'next.config', 'csp', 'header', 'security', 'turnstile', 'rate'],
+      },
+    ];
+
+    if (scopeSection) {
+      for (const area of sensitiveAreas) {
+        if (changedPaths.some(area.match) && !area.keywords.some(k => scopeCombined.includes(k))) {
+          add(
+            'scope',
+            `PR modifies ${area.label} without documenting it in \`# Scope\` or \`# Security impact\`.`,
+            `Either document the ${area.label} changes in \`# Scope\` and \`# Security impact\`, or revert out-of-scope edits.`
+          );
+        }
+      }
+    }
+  }
+
+  // 3. Design-flow & brand integrity + code quality checks on changed files
+  for (let i = 0; i < changedPaths.length; i++) {
+    const file = changedPaths[i] || '';
+    const text = changedTexts[i] || '';
+
+    if (file === 'public/images/hero-banner-luxury.jpg') {
+      const scopeText = extractMarkdownSection(prBody, 'Scope').toLowerCase();
+      if (!scopeText.includes('hero-banner-luxury')) {
+        add(
+          'design-flow',
+          'Protected homepage hero asset `public/images/hero-banner-luxury.jpg` was modified without explicit `# Scope` authorization.',
+          'Restore `public/images/hero-banner-luxury.jpg` to keep the approved hero image intact, or document the approved replacement under `# Scope`.'
+        );
+      }
+    }
+
+    if (file === 'src/app/layout.tsx' && /\bOutfit\s*\([^)]*\bweight\s*:/s.test(text)) {
+      add(
+        'design-flow',
+        '`src/app/layout.tsx` configures Google Font `Outfit` with a static `weight` option, which breaks Next.js variable-font builds.',
+        'Remove the static `weight` option from `Outfit({...})` in `src/app/layout.tsx` so it loads cleanly as a variable font.'
+      );
+    }
+
+    if (file.startsWith('src/') && /\.(ts|tsx|js|jsx)$/.test(file)) {
+      if (/\bSparkles\b/.test(text)) {
+        add(
+          'design-flow',
+          `Generic \`Sparkles\` icon detected in \`${file}\` (conflicts with Fynnestlady brand design rules).`,
+          `Replace \`Sparkles\` in \`${file}\` with a brand-aligned icon (e.g., \`ShieldCheck\`, \`Leaf\`, \`Award\`) or the \`Logo\` component.`
+        );
+      }
+
+      if (/nationwide delivery across ghana only|ghana only delivery/i.test(text)) {
+        add(
+          'design-flow',
+          `Ghana-only delivery wording detected in \`${file}\` (Fynnestlady delivers nationwide across Ghana and internationally).`,
+          `Update the delivery copy in \`${file}\` to mention both nationwide delivery across Ghana and international shipping worldwide.`
+        );
+      }
+
+      if (/\bconsole\.log\s*\(/.test(text)) {
+        add(
+          'code-quality',
+          `Debug \`console.log()\` statement found in \`${file}\`.`,
+          `Remove \`console.log()\` from \`${file}\` (use \`console.error\` or \`console.warn\` only for server-side diagnostics).`
+        );
+      }
+
+      if (/(?::\s*any\b|\bas\s+any\b)/.test(text)) {
+        add(
+          'code-quality',
+          `Unsafe TypeScript \`any\` type annotation or cast found in \`${file}\`.`,
+          `Replace \`any\` in \`${file}\` with explicit TypeScript types, \`unknown\` plus narrowing guards, or a dedicated interface.`
+        );
+      }
+
+      if (/@ts-ignore\b|@ts-nocheck\b/.test(text)) {
+        add(
+          'code-quality',
+          `TypeScript suppression directive (\`@ts-ignore\` / \`@ts-nocheck\`) found in \`${file}\`.`,
+          `Remove \`@ts-ignore\` / \`@ts-nocheck\` in \`${file}\` and fix the underlying TypeScript type mismatch.`
+        );
+      }
+
+      if (/^\s*debugger\s*;?\s*$/m.test(text)) {
+        add(
+          'code-quality',
+          `Leftover \`debugger\` statement found in \`${file}\`.`,
+          `Remove the \`debugger\` statement from \`${file}\`.`
+        );
+      }
+
+      if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(text)) {
+        add(
+          'code-quality',
+          `Silent empty \`catch {}\` block found in \`${file}\`.`,
+          `Handle or log the caught error in \`${file}\`, or add a brief inline comment inside the \`catch\` block explaining why ignoring it is safe.`
+        );
+      }
+    }
+  }
+
+  return { ok: findings.length === 0, findings };
+}
+
 export { REQUIRED_CHECKS };

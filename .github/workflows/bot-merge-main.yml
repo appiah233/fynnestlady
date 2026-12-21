@@ -1,0 +1,72 @@
+name: Bot merge main
+on:
+  workflow_run:
+    workflows: [FynnestladyPRBot]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Release PR targeting main from dev
+        required: true
+        type: number
+permissions: {}
+env:
+  FYNNESTLADY_BOT_ENABLED: ${{ vars.FYNNESTLADY_BOT_ENABLED }}
+  FYNNESTLADY_PRODUCTION_ENABLED: ${{ vars.FYNNESTLADY_PRODUCTION_ENABLED }}
+concurrency:
+  group: bot-merge-main-${{ github.event.workflow_run.head_sha || inputs.pr_number }}
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: ${{ vars.FYNNESTLADY_BOT_ENABLED == 'true' && vars.FYNNESTLADY_USE_GITHUB_APP == 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_branch == 'dev' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/pr-inspection.yml')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Resolve release PR targeting main
+        id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PR: ${{ inputs.pr_number || github.event.workflow_run.pull_requests[0].number }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_PR" ]; then
+            number="$INPUT_PR"
+          else
+            number="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=50" --jq 'map(select(.head.ref == "dev")) | .[0].number // empty')"
+          fi
+          if [ -z "$number" ]; then
+            echo "No open dev -> main release PR found; nothing to merge."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$number" =~ ^[0-9]+$ ]]
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - name: Mint dedicated GitHub App token
+        if: ${{ steps.pull.outputs.skip != 'true' }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        id: app
+        with:
+          app-id: ${{ secrets.FYNNESTLADY_APP_ID }}
+          private-key: ${{ secrets.FYNNESTLADY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Merge verified dev -> main release PR
+        if: ${{ steps.pull.outputs.skip != 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_PR_NUMBER: ${{ steps.pull.outputs.number }}
+        run: node scripts/bot.mjs merge-main

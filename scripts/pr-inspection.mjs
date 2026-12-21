@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
-import { platformSafetyViolations } from "./bot-core.mjs";
+import { designAndQualityAudit, platformSafetyViolations } from "./bot-core.mjs";
 
 const root = resolve(process.cwd());
 const eventPath = process.env.GITHUB_EVENT_PATH;
@@ -76,6 +76,14 @@ const changedTexts = changedPaths.map((rel) => {
 });
 
 const safetyViolations = platformSafetyViolations(changedPaths, changedTexts);
+const designAudit = designAndQualityAudit({
+  changedPaths,
+  changedTexts,
+  prBody: body,
+  baseRef: pr.base?.ref ?? "",
+  headRef: pr.head?.ref ?? "",
+  isDependabot,
+});
 
 let foundationOk = true;
 let foundationError = "";
@@ -103,14 +111,48 @@ try {
   secretsError = String(err.stderr || err.message || "Secret scan failed").trim();
 }
 
-const allIssues = [
-  ...missing.map((s) => `Missing required PR section: \`# ${s}\``),
-  ...(hasLinkedIssue ? [] : ["Missing linked issue reference (e.g., `Refs #<id>` or `Closes #<id>`)"]),
-  ...(foundationOk ? [] : [`Foundation integrity violation: ${foundationError}`]),
-  ...(secretsOk ? [] : [`Secret scan violation: ${secretsError}`]),
-  ...safetyViolations.map((v) => `Platform safety / compliance violation: ${v}`),
+const actionableFindings = [
+  ...missing.map((s) => ({
+    category: "pr-evidence",
+    issue: `Missing required PR section: \`# ${s}\``,
+    fix: `Add a top-level \`# ${s}\` heading with concise details to the PR description.`,
+  })),
+  ...(hasLinkedIssue
+    ? []
+    : [
+        {
+          category: "traceability",
+          issue: "Missing linked issue reference (e.g., `Refs #<id>` or `Closes #<id>`)",
+          fix: "Add `Closes #<issue-number>` or `Refs #<issue-number>` to the PR description.",
+        },
+      ]),
+  ...(foundationOk
+    ? []
+    : [
+        {
+          category: "foundation",
+          issue: `Foundation integrity violation: ${foundationError}`,
+          fix: "Run `node scripts/validate-foundation.mjs` locally and restore all required foundation documents/rules.",
+        },
+      ]),
+  ...(secretsOk
+    ? []
+    : [
+        {
+          category: "security",
+          issue: `Secret scan violation: ${secretsError}`,
+          fix: "Remove the detected secret or credential from the commit, rotate it if real, and re-run `node scripts/scan-secrets.mjs`.",
+        },
+      ]),
+  ...safetyViolations.map((v) => ({
+    category: "platform-safety",
+    issue: `Platform safety / compliance violation: ${v}`,
+    fix: `Resolve the platform safety finding (${v}) while preserving Clerk-only auth, RLS, and server-only secret boundaries.`,
+  })),
+  ...designAudit.findings,
 ];
 
+const allIssues = actionableFindings.map((item) => item.issue);
 const verdict = allIssues.length === 0 ? "PASS FOR OWNER REVIEW" : "INSUFFICIENT EVIDENCE";
 
 const lines = [
@@ -124,15 +166,19 @@ const lines = [
   `- **Foundation & Governance Integrity:** ${foundationOk ? "PASS" : "FAIL"}`,
   `- **Secret & Credential Hygiene:** ${secretsOk ? "PASS" : "FAIL"}`,
   `- **Platform Safety & Architecture Compliance (${changedPaths.length} changed files inspected):** ${safetyViolations.length === 0 ? "PASS" : `FAIL (${safetyViolations.length} violation(s))`}`,
+  `- **Design Flow, Scope & Code Quality Audit:** ${designAudit.ok ? "PASS" : `FAIL (${designAudit.findings.length} finding(s))`}`,
   "",
-  ...(allIssues.length > 0
+  ...(actionableFindings.length > 0
     ? [
         "## Blocking Findings",
-        ...allIssues.map((item) => `- ${item}`),
+        ...actionableFindings.map((item) => `- [${item.category}] ${item.issue}`),
+        "",
+        "## Recommended Fixes",
+        ...actionableFindings.map((item) => `- ${item.fix}`),
         "",
       ]
     : [
-        "All deterministic platform safety, architecture, authentication (Clerk-only), database RLS/migration safety, client/server boundary, and governance checks passed.",
+        "All deterministic platform safety, design flow, PR scope, code quality, authentication (Clerk-only), database RLS/migration safety, client/server boundary, and governance checks passed.",
         "",
       ]),
   "This deterministic foundation check does not replace Architecture, Product, Database, Security, Design, Testing, or human content review.",
@@ -142,11 +188,11 @@ const lines = [
 
 console.log(lines.join("\n"));
 
-// Machine-readable findings so the final bot review can explain exactly why it blocks a PR.
+// Machine-readable findings so the final bot review can explain exactly why it blocks a PR and how to fix it.
 if (process.env.INSPECTION_FINDINGS_PATH) {
   writeFileSync(
     process.env.INSPECTION_FINDINGS_PATH,
-    `${JSON.stringify({ verdict, findings: allIssues, changedFiles: changedPaths.length }, null, 2)}\n`
+    `${JSON.stringify({ verdict, findings: allIssues, actionableFindings, changedFiles: changedPaths.length }, null, 2)}\n`
   );
 }
 
