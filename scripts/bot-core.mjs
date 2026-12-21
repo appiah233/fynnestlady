@@ -186,6 +186,20 @@ export function latestReviewStates(reviews = []) {
   return [...latest].map(([login, state]) => ({ login, state }));
 }
 
+const ALLOWED_NON_REQUIRED_CHECK_RESULTS = new Set(['success', 'skipped', 'neutral']);
+const SELF_MERGE_CHECK_NAMES = new Set(['merge', 'Bot merge dev', 'Bot merge main']);
+
+function failingChecks(checks = {}) {
+  const failures = [];
+  for (const [name, state] of Object.entries(checks)) {
+    if (SELF_MERGE_CHECK_NAMES.has(name)) continue;
+    if (!ALLOWED_NON_REQUIRED_CHECK_RESULTS.has(state)) {
+      failures.push(`Check '${name}' is ${state || 'incomplete'} (failing/incomplete PRs cannot be merged)`);
+    }
+  }
+  return failures;
+}
+
 /**
  * Evaluates whether a pull request targeting `dev` satisfies all merge gates.
  * @param {object} [params={}] - Merge evaluation parameters.
@@ -200,6 +214,7 @@ export function canMergeDev({ pr, checks = {}, evidence, requiredReviews: review
   const checked = validateEvidence(evidence, reviews);
   reasons.push(...checked.reasons);
   for (const check of REQUIRED_CHECKS) if (checks[check] !== 'success') reasons.push(`${check} is not successful`);
+  reasons.push(...failingChecks(checks));
   if (pr?.requested_reviewers?.length) reasons.push('Review requests remain');
   if (Array.isArray(pr?.reviews) && pr.reviews.some(r => r?.state === 'CHANGES_REQUESTED')) {
     reasons.push('Changes requested in review');
@@ -296,6 +311,7 @@ export function canMergeMain({ pr, checks = {}, killSwitch = false } = {}) {
   if (!pr?.number || pr?.draft || pr?.state !== 'open') reasons.push('PR must be open and ready');
   for (const check of REQUIRED_CHECKS) if (checks[check] !== 'success') reasons.push(`${check} is not successful`);
   if (checks['Bot final review'] !== 'success') reasons.push('Bot final review is not successful');
+  reasons.push(...failingChecks(checks));
   if (Array.isArray(pr?.reviews) && pr.reviews.some(r => r?.state === 'CHANGES_REQUESTED')) {
     reasons.push('Changes requested in review');
   }
