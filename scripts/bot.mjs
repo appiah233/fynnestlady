@@ -388,9 +388,8 @@ async function mergeDev(e) {
 }
 
 /**
- * Merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
+ * Squash-merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
  * CI, security, quality, evidence, and `Bot final review` checks pass.
- * Uses a merge commit (`merge_method: 'merge'`) so `dev` and `main` histories stay aligned.
  * @param {object} e - GitHub event payload.
  */
 async function mergeMain(e) {
@@ -418,7 +417,7 @@ async function mergeMain(e) {
   const verdict = canMergeMain({ pr, checks, killSwitch: !enabled });
   assert(verdict.ok, `Main merge blocked: ${verdict.reasons.join('; ')}`);
   assert(pr.mergeable === true, 'GitHub has not established mergeability');
-  await api(`pulls/${number}/merge`, { method: 'PUT', body: { merge_method: 'merge', sha: pr.head.sha, commit_title: `${pr.title} (#${number})` } });
+  await api(`pulls/${number}/merge`, { method: 'PUT', body: { merge_method: 'squash', sha: pr.head.sha, commit_title: `${pr.title} (#${number})` } });
   const merged = await api(`pulls/${number}`);
   assert(merged.merged === true, 'Merge API did not confirm merged state');
   await output('merged_pr', number);
