@@ -496,24 +496,29 @@ export function CatalogBrowser({
   return (
     <div className="bg-white">
       {/* Full-Bleed High-Resolution Luxury Editorial Hero Banner */}
-      <section className="relative flex min-h-[340px] items-center overflow-hidden bg-[#f2f0ec] sm:min-h-[390px] lg:min-h-[430px]">
-        <Image
-          src="/images/hero-banner-luxury.jpg"
-          alt="Fynnestlady Skincare radiant editorial campaign"
-          fill
-          priority
-          quality={95}
-          sizes="100vw"
-          className="object-cover object-[72%_18%] sm:object-[78%_16%] lg:object-[100%_14%]"
-        />
+      <section
+        aria-labelledby="catalog-hero-title"
+        className="relative overflow-hidden bg-[#f2f0ec] md:flex md:min-h-[390px] md:items-center lg:min-h-[430px]"
+      >
+        <div className="relative aspect-[2.25] md:absolute md:inset-0 md:aspect-auto">
+          <Image
+            src="/images/hero-banner-luxury.jpg"
+            alt="Fynnestlady Skincare radiant editorial campaign"
+            fill
+            priority
+            quality={95}
+            sizes="100vw"
+            className="object-cover object-[center_24%] md:object-[78%_16%] lg:object-[100%_14%]"
+          />
+        </div>
         {/* Subtle directional scrim for guaranteed WCAG contrast on left copy */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#f7f5f2]/95 via-[#f7f5f2]/75 to-transparent sm:via-[#f7f5f2]/55 lg:from-[#f7f5f2]/85 lg:via-[#f7f5f2]/35 lg:to-transparent"
+          className="absolute inset-0 hidden bg-gradient-to-r from-[#f7f5f2]/95 via-[#f7f5f2]/55 to-transparent md:block lg:from-[#f7f5f2]/85 lg:via-[#f7f5f2]/35"
         />
 
-        <div className="container-page relative z-10 py-10 sm:py-12 lg:py-14">
-          <div className="max-w-[580px] space-y-5">
+        <div className="container-page relative z-10 py-5 md:py-12 lg:py-14">
+          <div className="max-w-[580px] space-y-3.5 md:space-y-5">
             <div className="inline-flex items-center gap-2.5 rounded-full border border-black/10 bg-white/85 py-1.5 pl-1.5 pr-4 shadow-xs backdrop-blur-md">
               <div className="relative h-7 w-7 overflow-hidden rounded-full bg-white">
                 <Image
@@ -530,7 +535,7 @@ export function CatalogBrowser({
             </div>
 
             <div className="space-y-2.5">
-              <h1 className="m-0 text-[34px] font-semibold leading-[1.06] tracking-[-0.025em] text-[#111111] sm:text-[46px] lg:text-[52px]">
+              <h1 id="catalog-hero-title" className="m-0 text-[clamp(1.75rem,8vw,2.125rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-[#111111] md:text-[46px] lg:text-[52px]">
                 {heading}
               </h1>
               <p className="m-0 max-w-[500px] text-[15px] font-normal leading-relaxed text-[#2d2d2d] sm:text-[16px]">
@@ -555,7 +560,7 @@ export function CatalogBrowser({
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-[12px] font-medium text-[#444444]">
+            <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-[12px] font-medium text-[#444444] md:flex">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#7c184a]" aria-hidden="true" />
                 {products.length} Verified Formulations
@@ -573,8 +578,8 @@ export function CatalogBrowser({
         </div>
       </section>
 
-      {/* 56px Animated Full-Bleed Trust Marquee Bar (category-promise) */}
-      <div
+      {/* Static on mobile; marquee on larger screens with motion enabled. */}
+      <section
         aria-label="Fynnestlady store promises"
         className="border-b border-[#eeeeee] bg-[#f9f9f9] py-3.5"
       >
@@ -585,31 +590,31 @@ export function CatalogBrowser({
                 key={dupIndex}
                 aria-hidden={dupIndex === 1 ? "true" : undefined}
                 className={[
-                  "flex shrink-0 items-center gap-12 pr-12 sm:gap-16 sm:pr-16",
+                  "trust-marquee-items grid min-w-0 grid-cols-2 gap-3",
                   dupIndex === 1 ? "trust-marquee-dup" : "",
                 ].join(" ")}
               >
-                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                <div className="flex min-w-0 items-start gap-2 md:items-center">
                   <Globe
                     className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
                     aria-hidden="true"
                   />
                   <span>Ghana &amp; International Delivery</span>
                 </div>
-                <span className="text-[#cccccc]" aria-hidden="true">
+                <span className="trust-marquee-separator text-[#cccccc]" aria-hidden="true">
                   &bull;
                 </span>
-                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                <div className="flex min-w-0 items-start gap-2 md:items-center">
                   <ShieldCheck
                     className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
                     aria-hidden="true"
                   />
                   <span>Verified skincare formulations</span>
                 </div>
-                <span className="text-[#cccccc]" aria-hidden="true">
+                <span className="trust-marquee-separator text-[#cccccc]" aria-hidden="true">
                   &bull;
                 </span>
-                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                <div className="flex min-w-0 items-start gap-2 md:items-center">
                   <MessageCircle
                     className="h-4 w-4 shrink-0 stroke-[1.7] text-[#7c184a]"
                     aria-hidden="true"
@@ -622,24 +627,24 @@ export function CatalogBrowser({
                     Personal skincare guidance &mdash; 12 years experience
                   </Link>
                 </div>
-                <span className="text-[#cccccc]" aria-hidden="true">
+                <span className="trust-marquee-separator text-[#cccccc]" aria-hidden="true">
                   &bull;
                 </span>
-                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                <div className="flex min-w-0 items-start gap-2 md:items-center">
                   <Leaf
                     className="h-4 w-4 shrink-0 stroke-[1.7] text-[#8a651c]"
                     aria-hidden="true"
                   />
                   <span>Curated herbal-inspired body &amp; facial care</span>
                 </div>
-                <span className="text-[#cccccc]" aria-hidden="true">
+                <span className="trust-marquee-separator text-[#cccccc]" aria-hidden="true">
                   &bull;
                 </span>
               </div>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Main White Catalog Area */}
       <section className="container-page bg-white">
