@@ -35,4 +35,5 @@ test('fresh disposable PostgreSQL applies migrations and enforces domain/RLS ass
   psqlFile('supabase/tests/domain_foundation.sql');
   psqlFile('supabase/tests/customer_message_access.sql');
   psqlFile('supabase/tests/shop_insights.sql');
+  psqlFile('supabase/tests/durable_catalogue_assertions.sql');
 });

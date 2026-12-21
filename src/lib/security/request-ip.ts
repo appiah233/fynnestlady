@@ -74,19 +74,35 @@ export async function readBoundedJson(
     };
   }
 
-  let text: string;
+  let text = "";
+  let bytes = 0;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  const decoder = new TextDecoder();
+
   try {
-    text = await request.text();
+    if (request.bodyUsed) throw new Error("Request body is already used");
+    reader = request.body?.getReader();
+    if (reader) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > maxBytes) {
+          void reader.cancel().catch(() => {});
+          return {
+            ok: false,
+            status: 413,
+            error: "Request payload exceeds the maximum allowed size.",
+          };
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+    }
   } catch {
     return { ok: false, status: 400, error: "Unable to read request body." };
-  }
-
-  if (new TextEncoder().encode(text).byteLength > maxBytes) {
-    return {
-      ok: false,
-      status: 413,
-      error: "Request payload exceeds the maximum allowed size.",
-    };
+  } finally {
+    reader?.releaseLock();
   }
 
   try {

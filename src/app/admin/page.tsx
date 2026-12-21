@@ -6,6 +6,7 @@ import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { getAdminSession } from "@/lib/auth/admin.server";
 import { listDiscounts, listManagedProducts } from "@/lib/data/store.server";
 import { readShopInsights } from "@/lib/data/shop-insights.server";
+import { durableCatalogueEnabled, listDurableProducts } from "@/lib/data/catalogue-durable.server";
 import { listInboxMessages } from "@/lib/data/customer-inbox.server";
 
 export const dynamic = "force-dynamic";
@@ -102,7 +103,9 @@ export default async function AdminPage() {
   }
 
   const [products, messages, discounts, insights] = await Promise.all([
-    listManagedProducts(),
+    durableCatalogueEnabled()
+      ? session.mode === "clerk" ? listDurableProducts().catch(() => null) : null
+      : listManagedProducts(),
     listInboxMessages(session).catch(() => null),
     listDiscounts(),
     readShopInsights(),

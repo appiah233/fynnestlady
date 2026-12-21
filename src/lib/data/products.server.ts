@@ -5,47 +5,16 @@ import { isSupabaseConfigured, publicSupabaseConfig } from "@/lib/env";
 import {
   VERIFIED_PRODUCTS,
   type Product,
-  type ProductConcern,
-  type ProductVariant,
-  type SkinType,
 } from "@/lib/data/products";
+import { durableCatalogueEnabled, listDurableStorefrontProducts } from "@/lib/data/catalogue-durable.server";
+import { mapCatalogueRow, type CatalogueProductRow } from "@/lib/data/catalogue-row";
 import { listManagedProducts } from "@/lib/data/store.server";
-
-type SupabaseVariantRow = {
-  id: string;
-  sku: string;
-  name: string;
-  size?: string | null;
-  price_minor: number;
-  compare_at_price_minor?: number | null;
-  stock?: number | null;
-  status: string;
-};
-
-type SupabaseProductRow = {
-  id: string;
-  slug: string;
-  name: string;
-  category?: string | null;
-  concerns?: string[] | null;
-  skin_types?: string[] | null;
-  image_url?: string | null;
-  badge?: "new" | "bestseller" | "limited" | null;
-  stock_status?: "in-stock" | "low" | "out-of-stock" | null;
-  description?: string | null;
-  benefits?: string[] | null;
-  key_ingredients?: string[] | null;
-  how_to_use?: string[] | null;
-  warnings?: string | null;
-  delivery?: string | null;
-  is_fixture?: boolean | null;
-  product_variants?: SupabaseVariantRow[] | null;
-};
 
 type CatalogueCache = {
   products: Product[];
   expiresAt: number;
   inFlight?: Promise<Product[]>;
+  lookup?: symbol;
 };
 
 const globalForCatalogue = globalThis as unknown as {
@@ -71,45 +40,6 @@ async function loadFallbackProducts(): Promise<Product[]> {
   return structuredClone(VERIFIED_PRODUCTS);
 }
 
-function mapSupabaseRowToProduct(row: SupabaseProductRow): Product {
-  const variants: ProductVariant[] = (row.product_variants ?? []).map((v) => ({
-    id: v.id,
-    sku: v.sku,
-    name: v.name,
-    size: v.size ?? "Standard",
-    price: Number(v.price_minor ?? 0),
-    compareAtPrice:
-      v.compare_at_price_minor != null
-        ? Number(v.compare_at_price_minor)
-        : undefined,
-    stock: Number(v.stock ?? 0),
-  }));
-  const defaultVariant = variants[0];
-
-  return {
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    category: row.category || "Skincare",
-    concerns: (row.concerns as ProductConcern[]) ?? ["everyday"],
-    skinTypes: (row.skin_types as SkinType[]) ?? ["all"],
-    price: defaultVariant?.price ?? 0,
-    compareAtPrice: defaultVariant?.compareAtPrice,
-    image: row.image_url || "/images/products/product-1.jpeg",
-    badge: row.badge ?? undefined,
-    stockStatus: row.stock_status ?? "in-stock",
-    description: row.description || "",
-    benefits: row.benefits ?? [],
-    keyIngredients: row.key_ingredients ?? [],
-    howToUse: row.how_to_use ?? [],
-    warnings: row.warnings || "For external use only.",
-    delivery:
-      row.delivery || "Available for nationwide delivery across Ghana and international shipping worldwide.",
-    variants,
-    fixture: row.is_fixture ?? false,
-  };
-}
-
 /** Clears the in-process server catalogue cache (called after admin mutations). */
 export function invalidateCatalogueCache(): void {
   globalForCatalogue.__fynnestladyCatalogueCache = undefined;
@@ -119,7 +49,8 @@ export function invalidateCatalogueCache(): void {
  * Server-only catalogue reader with `globalThis` caching across Next.js RSC route bundles.
  */
 export async function fetchAllProducts(): Promise<Product[]> {
-  if (!isSupabaseConfigured()) {
+  const durable = durableCatalogueEnabled();
+  if (!durable && !isSupabaseConfigured()) {
     return loadFallbackProducts();
   }
 
@@ -132,51 +63,56 @@ export async function fetchAllProducts(): Promise<Product[]> {
     return cached.inFlight;
   }
 
+  const lookup = Symbol("catalogue lookup");
+  const cacheIfCurrent = (products: Product[], ttlMs: number) => {
+    if (globalForCatalogue.__fynnestladyCatalogueCache?.lookup === lookup) {
+      globalForCatalogue.__fynnestladyCatalogueCache = { products, expiresAt: Date.now() + ttlMs };
+    }
+  };
+
   const requestPromise = (async (): Promise<Product[]> => {
     try {
-      const { url, publishableKey } = publicSupabaseConfig();
-      const supabase = createClient(url, publishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data, error } = await supabase
-        .from("products")
-        .select(
-          "id, slug, name, category, concerns, skin_types, image_url, badge, stock_status, description, benefits, key_ingredients, how_to_use, warnings, delivery, is_fixture, product_variants(id, sku, name, size, price_minor, compare_at_price_minor, stock, status)"
-        )
-        .eq("status", "active")
-        .order("created_at", { ascending: true })
-        .abortSignal(AbortSignal.timeout(SUPABASE_TIMEOUT_MS));
+      const loadSupabaseProducts = async () => {
+        const { url, publishableKey } = publicSupabaseConfig();
+        const supabase = createClient(url, publishableKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data, error } = await supabase
+          .from("products")
+          .select(
+            "id, slug, name, category, concerns, skin_types, image_url, badge, stock_status, description, benefits, key_ingredients, how_to_use, warnings, delivery, is_fixture, product_variants(id, sku, name, size, price_minor, compare_at_price_minor, stock, status)"
+          )
+          .eq("status", "active")
+          .order("created_at", { ascending: true })
+          .abortSignal(AbortSignal.timeout(SUPABASE_TIMEOUT_MS));
+        if (error) throw error;
+        return ((data ?? []) as unknown as CatalogueProductRow[]).map((row) => mapCatalogueRow(row));
+      };
+      // A deployment cannot read a separate Supabase project from its writer.
+      const result = durable ? await listDurableStorefrontProducts() : await loadSupabaseProducts();
 
-      if (error) throw error;
-      const result = ((data ?? []) as SupabaseProductRow[]).map(mapSupabaseRowToProduct);
-
-      if (result.length === 0) {
+      if (result.length === 0 && !durable) {
         console.warn(
           "[catalogue] Supabase returned 0 active products; serving fallback catalogue."
         );
         const fallback = await loadFallbackProducts();
-        globalForCatalogue.__fynnestladyCatalogueCache = {
-          products: fallback,
-          expiresAt: Date.now() + FALLBACK_CACHE_TTL_MS,
-        };
+        cacheIfCurrent(fallback, FALLBACK_CACHE_TTL_MS);
         return fallback;
       }
 
-      globalForCatalogue.__fynnestladyCatalogueCache = {
-        products: result,
-        expiresAt: Date.now() + CATALOGUE_CACHE_TTL_MS,
-      };
+      cacheIfCurrent(result, CATALOGUE_CACHE_TTL_MS);
       return result;
     } catch (error) {
+      if (durable) {
+        if (globalForCatalogue.__fynnestladyCatalogueCache?.lookup === lookup) invalidateCatalogueCache();
+        throw new Error("Durable catalogue reader is unavailable.");
+      }
       console.error(
         "[catalogue] Supabase product fetch failed; serving fallback catalogue:",
         error instanceof Error ? error.message : String(error)
       );
       const fallback = await loadFallbackProducts();
-      globalForCatalogue.__fynnestladyCatalogueCache = {
-        products: fallback,
-        expiresAt: Date.now() + FALLBACK_CACHE_TTL_MS,
-      };
+      cacheIfCurrent(fallback, FALLBACK_CACHE_TTL_MS);
       return fallback;
     }
   })();
@@ -185,6 +121,7 @@ export async function fetchAllProducts(): Promise<Product[]> {
     products: cached?.products ?? VERIFIED_PRODUCTS,
     expiresAt: 0,
     inFlight: requestPromise,
+    lookup,
   };
 
   return requestPromise;

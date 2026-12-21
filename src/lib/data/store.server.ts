@@ -222,6 +222,7 @@ function slugify(value: string): string {
 }
 
 function isSafeImagePath(image: string): boolean {
+  if (/[\\\s\u0000-\u001f]/u.test(image)) return false;
   if (image.startsWith("/") && !image.startsWith("//")) {
     return image.length > 1 && !image.includes("..");
   }
@@ -320,7 +321,7 @@ function validateVariants(
       fieldErrors.variants = `Variant #${i + 1} requires a name and SKU.`;
       return undefined;
     }
-    if (typeof price !== "number" || !Number.isInteger(price) || price < 0) {
+    if (typeof price !== "number" || !Number.isSafeInteger(price) || price < 0) {
       fieldErrors.variants = `Variant #${i + 1} price must be a non-negative integer in pesewas.`;
       return undefined;
     }
@@ -328,13 +329,13 @@ function validateVariants(
       compareAtPrice !== undefined &&
       compareAtPrice !== null &&
       (typeof compareAtPrice !== "number" ||
-        !Number.isInteger(compareAtPrice) ||
+        !Number.isSafeInteger(compareAtPrice) ||
         compareAtPrice < 0)
     ) {
       fieldErrors.variants = `Variant #${i + 1} compareAtPrice must be a non-negative integer in pesewas.`;
       return undefined;
     }
-    if (typeof stock !== "number" || !Number.isInteger(stock) || stock < 0) {
+    if (typeof stock !== "number" || !Number.isSafeInteger(stock) || stock < 0 || stock > 2147483647) {
       fieldErrors.variants = `Variant #${i + 1} stock must be a non-negative integer.`;
       return undefined;
     }
@@ -390,8 +391,13 @@ export async function getManagedProductBySlug(
   return match ? structuredClone(match) : undefined;
 }
 
+type ProductTransaction = <T>(
+  mutator: (snapshot: { products: Product[] }) => T,
+) => Promise<T>;
+
 export async function createManagedProduct(
-  input: unknown
+  input: unknown,
+  runWrite: ProductTransaction = withStoreWrite,
 ): Promise<Product> {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new StoreValidationError("Product payload must be a JSON object.", {
@@ -417,7 +423,7 @@ export async function createManagedProduct(
   }
 
   const price = raw.price;
-  if (typeof price !== "number" || !Number.isInteger(price) || price < 0) {
+  if (typeof price !== "number" || !Number.isSafeInteger(price) || price < 0) {
     fieldErrors.price = "Price must be a non-negative integer in pesewas.";
   }
 
@@ -425,7 +431,7 @@ export async function createManagedProduct(
   if (raw.compareAtPrice !== undefined && raw.compareAtPrice !== null && raw.compareAtPrice !== "") {
     if (
       typeof raw.compareAtPrice !== "number" ||
-      !Number.isInteger(raw.compareAtPrice) ||
+      !Number.isSafeInteger(raw.compareAtPrice) ||
       raw.compareAtPrice < 0
     ) {
       fieldErrors.compareAtPrice =
@@ -486,7 +492,7 @@ export async function createManagedProduct(
   const stockStatus = rawStockStatus as Product["stockStatus"];
   const validatedPrice = price as number;
 
-  return withStoreWrite((snapshot) => {
+  return runWrite((snapshot) => {
     const existingSlugs = new Set(snapshot.products.map((p) => p.slug));
     if (explicitSlug && existingSlugs.has(explicitSlug)) {
       throw new StoreValidationError("A product with this slug already exists.", {
@@ -564,7 +570,8 @@ export async function createManagedProduct(
 
 export async function updateManagedProduct(
   id: string,
-  patch: unknown
+  patch: unknown,
+  runWrite: ProductTransaction = withStoreWrite,
 ): Promise<Product | null> {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
     throw new StoreValidationError("Update payload must be a JSON object.", {
@@ -594,7 +601,7 @@ export async function updateManagedProduct(
   if (raw.price !== undefined) {
     if (
       typeof raw.price !== "number" ||
-      !Number.isInteger(raw.price) ||
+      !Number.isSafeInteger(raw.price) ||
       raw.price < 0
     ) {
       fieldErrors.price = "Price must be a non-negative integer in pesewas.";
@@ -608,7 +615,7 @@ export async function updateManagedProduct(
   ) {
     if (
       typeof raw.compareAtPrice !== "number" ||
-      !Number.isInteger(raw.compareAtPrice) ||
+      !Number.isSafeInteger(raw.compareAtPrice) ||
       raw.compareAtPrice < 0
     ) {
       fieldErrors.compareAtPrice =
@@ -656,7 +663,7 @@ export async function updateManagedProduct(
     throw new StoreValidationError(fieldErrors[errorKeys[0]], fieldErrors);
   }
 
-  return withStoreWrite((snapshot) => {
+  return runWrite((snapshot) => {
     const index = snapshot.products.findIndex((p) => p.id === id);
     if (index === -1) return null;
 
@@ -749,7 +756,7 @@ export async function updateManagedProduct(
       if (raw.price === undefined) {
         updated.price = parsedVariants[0].price;
       }
-    } else if (updated.variants.length > 0 && raw.price !== undefined) {
+    } else if (updated.variants.length > 0 && (raw.price !== undefined || raw.compareAtPrice !== undefined)) {
       updated.variants = updated.variants.map((variant, idx) =>
         idx === 0
           ? {

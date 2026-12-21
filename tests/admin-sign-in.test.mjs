@@ -86,6 +86,8 @@ test("Clerk authorization respects trusted role/ID and requires verification for
 
 test("admin page loads shop management data only after successful authorization", async () => {
   let session = { authorized: false, reason: "unauthenticated" };
+  let durable = false;
+  let durableUnavailable = false;
   const reads = [];
   const reader = (key) => async () => { reads.push(key); return []; };
   const { default: page } = fixture("../src/app/admin/page.tsx", {
@@ -95,6 +97,13 @@ test("admin page loads shop management data only after successful authorization"
     "@/lib/data/store.server": { listManagedProducts: reader("products"), listDiscounts: reader("discounts") },
     "@/lib/data/customer-inbox.server": { listInboxMessages: reader("messages") },
     "@/lib/data/shop-insights.server": { readShopInsights: () => { reads.push("insights"); return { traffic: { state: "off" }, sales: { state: "off" } }; } },
+    "@/lib/data/catalogue-durable.server": {
+      durableCatalogueEnabled: () => durable,
+      listDurableProducts: async () => {
+        if (durableUnavailable) throw new Error("fixture outage");
+        return reader("durable products")();
+      },
+    },
   });
   assert.ok(find(await page(), (node) => node.props.href === "/sign-in?continue=admin"));
   session = { authorized: false, reason: "forbidden" };
@@ -106,6 +115,12 @@ test("admin page loads shop management data only after successful authorization"
   assert.deepEqual(reads.sort(), ["discounts", "insights", "messages", "products"]);
   assert.ok(Array.isArray(dashboard.props.initialProducts));
   assert.equal(dashboard.props.insights.traffic.state, "off");
+  reads.length = 0;
+  durable = true;
+  assert.ok(Array.isArray((await page()).props.initialProducts));
+  assert.deepEqual(reads.sort(), ["discounts", "durable products", "insights", "messages"]);
+  durableUnavailable = true;
+  assert.equal((await page()).props.initialProducts, null);
 });
 
 test("navigation returns a private boolean only for a Clerk-authorized admin", async () => {

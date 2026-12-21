@@ -2,16 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAllProducts, type Product } from "@/lib/data/products";
+import { addCartLine, type CartItem } from "@/lib/data/cart-lines";
 
 const CART_STORAGE_KEY = "fynnestlady-cart-v1";
 
 /** Browser cart state records intent only; checkout must reprice on the server. */
-export type CartItem = {
-  productId: string;
-  product: Product;
-  variantId: string;
-  quantity: number;
-};
+export type { CartItem } from "@/lib/data/cart-lines";
 
 type CartContextValue = {
   items: CartItem[];
@@ -117,17 +113,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       typeof productOrId === "string"
         ? getAllProducts().find((p) => p.id === productOrId) ?? fallbackProduct(productOrId, variantId)
         : productOrId;
-    const productId = product.id;
-    setItems((previous) => {
-      const existing = previous.find((item) => item.productId === productId && item.variantId === variantId);
-      return existing
-        ? previous.map((item) =>
-            item.productId === productId && item.variantId === variantId
-              ? { ...item, quantity: item.quantity + quantity }
-              : item
-          )
-        : [...previous, { productId, product, variantId, quantity }];
-    });
+    setItems((previous) => addCartLine(previous, product, variantId, quantity));
   }, []);
   const removeItem = useCallback((productId: string, variantId: string) => {
     setItems((previous) => previous.filter((item) => !(item.productId === productId && item.variantId === variantId)));

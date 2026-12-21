@@ -29,7 +29,7 @@ type AdminTab = "products" | "discounts" | "messages";
 const TAB_ORDER: AdminTab[] = ["products", "discounts", "messages"];
 
 interface AdminDashboardProps {
-  initialProducts: Product[];
+  initialProducts: Product[] | null;
   initialMessages: CustomerMessage[] | null;
   initialDiscounts: DiscountRule[];
   insights: ShopInsights;
@@ -45,7 +45,7 @@ export function AdminDashboard({
   sessionMode,
   adminEmail,
 }: AdminDashboardProps) {
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
   const [messages, setMessages] = useState<CustomerMessage[]>(initialMessages ?? []);
   const inboxUnavailable = initialMessages === null;
   const [discounts, setDiscounts] = useState<DiscountRule[]>(initialDiscounts);
@@ -370,10 +370,13 @@ export function AdminDashboard({
                 id="panel-products"
                 aria-labelledby="tab-products"
               >
-                <ProductManager
-                  products={products}
-                  onProductsChange={setProducts}
-                />
+                {initialProducts === null ? (
+                  <p role="status" className="rounded-[12px] border border-[#eeeeee] p-5 text-sm text-[#666666]">
+                    Catalogue storage is unavailable. No products can be edited or uploaded right now.
+                  </p>
+                ) : (
+                  <ProductManager products={products} onProductsChange={setProducts} />
+                )}
               </div>
             ) : activeTab === "discounts" ? (
               <div
