@@ -3,7 +3,14 @@ import { SignIn } from "@clerk/nextjs";
 import { Logo } from "@/components/ui/logo";
 import { isClerkConfigured } from "@/lib/env";
 
-export default function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ continue?: string | string[] }>;
+}) {
+  // This is a fixed return destination, not a URL supplied by the browser.
+  // The /admin page still independently authorizes every request.
+  const returnToAdmin = (await searchParams).continue === "admin";
   const configured = isClerkConfigured();
 
   return (
@@ -20,7 +27,12 @@ export default function SignInPage() {
         </div>
 
         {configured ? (
-          <SignIn path="/sign-in" routing="path" signUpUrl="/sign-up" />
+          <SignIn
+            path="/sign-in"
+            routing="path"
+            signUpUrl="/sign-up"
+            forceRedirectUrl={returnToAdmin ? "/admin" : undefined}
+          />
         ) : (
           <div className="ui-card--panel shadow-sm p-6 sm:p-8 max-w-[28rem] w-full space-y-4">
             <p className="text-utility font-bold text-primary uppercase tracking-wider m-0">

@@ -377,6 +377,18 @@ test('canMergeMain allows only verified dev -> main release PRs with all checks 
 
   // Kill switch blocks merge
   assert.equal(canMergeMain({ pr: releasePr, checks, killSwitch: true }).ok, false);
+
+  // Any failing non-required check (e.g. CodeQL or Vercel preview) blocks both dev and main merges
+  const withFailingCheck = { ...checks, CodeQL: 'failure' };
+  const mainBlocked = canMergeMain({ pr: releasePr, checks: withFailingCheck });
+  assert.equal(mainBlocked.ok, false);
+  assert.match(mainBlocked.reasons.join(' '), /CodeQL/);
+
+  const devBlockedInput = mergeInput();
+  devBlockedInput.checks = { ...devBlockedInput.checks, 'Vercel – fynnestlady': 'failure' };
+  const devBlocked = canMergeDev(devBlockedInput);
+  assert.equal(devBlocked.ok, false);
+  assert.match(devBlocked.reasons.join(' '), /Vercel/);
 });
 
 test('designAndQualityAudit verifies scope, design flow, and code quality with actionable fixes', () => {

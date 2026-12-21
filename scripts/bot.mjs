@@ -388,9 +388,8 @@ async function mergeDev(e) {
 }
 
 /**
- * Merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
+ * Squash-merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
  * CI, security, quality, evidence, and `Bot final review` checks pass.
- * Uses a merge commit (`merge_method: 'merge'`) so `dev` and `main` histories stay aligned.
  * @param {object} e - GitHub event payload.
  */
 async function mergeMain(e) {
