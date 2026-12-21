@@ -128,6 +128,10 @@ export default async function middleware(
       limit = 10;
       windowMs = 10 * 60_000;
       scope = "messages";
+    } else if (pathname === "/api/shop-insights" && method === "POST") {
+      limit = 30;
+      windowMs = 60_000;
+      scope = "shop-insights";
     } else if (pathname === "/api/discounts/validate" && method === "POST") {
       limit = 20;
       windowMs = 10 * 60_000;
