@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       pull-requests: write
+      issues: write
     steps:
       - name: Mint GitHub App token
         id: app
@@ -31,15 +32,40 @@ jobs:
           private-key: ${{ secrets.FYNNESTLADY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Mark draft PR ready for review
+          permission-issues: write
+      - name: Mark draft PR ready for review and post action report
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
           set -euo pipefail
           gh pr ready "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
-          echo "Marked draft PR #$PR_NUMBER ready for review."
+          marker="<!-- fynnestlady-action:ready-draft:${HEAD_SHA} -->"
+          already=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" --paginate \
+            --jq "[.[] | select((.body // \"\") | contains(\"$marker\"))] | length" \
+            | awk '{ s += $1 } END { print s + 0 }')
+          if [ "$already" -eq 0 ]; then
+            {
+              echo "$marker"
+              echo "### 🤖 Fynnestlady Bot Action Report: Marked Ready for Review"
+              echo
+              echo "| Field | Value |"
+              echo "| --- | --- |"
+              echo "| **Action** | Converted Draft PR -> Ready for Review |"
+              echo "| **Branch** | \`$HEAD_REF\` -> \`$BASE_REF\` |"
+              echo "| **Commit** | \`$HEAD_SHA\` |"
+              echo "| **Workflow Run** | [View Run]($RUN_URL) |"
+              echo
+              echo "**Next Steps:** Automated scope, design-flow, code-quality, security, and CI checks have been triggered. The bot will post a consolidated review once all checks complete and will merge automatically only if every check passes."
+            } > action-report.md
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@action-report.md
+          fi
+          echo "Marked draft PR #$PR_NUMBER ready for review and posted action report."
 
   inspect:
     needs: [ready-draft]

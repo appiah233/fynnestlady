@@ -339,6 +339,40 @@ async function loadEvidence() {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 /**
+ * Posts a deduplicated markdown action report comment on a PR for any bot action
+ * (merge, release, or blocked merge). Never throws if comment delivery fails.
+ * @param {number} number - Pull request number.
+ * @param {object} report - Structured action report fields.
+ */
+async function postPrActionReport(number, { actionKey, title, rows = [], summary = '', nextSteps = '' }) {
+  try {
+    const marker = `<!-- fynnestlady-action:${actionKey} -->`;
+    const comments = await apiPages(`issues/${number}/comments`);
+    if (comments.some(c => (c.body || '').includes(marker))) return;
+    const runUrl = process.env.GITHUB_RUN_ID
+      ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`
+      : '';
+    const tableRows = [
+      ...rows,
+      ...(runUrl ? [['Workflow Run', `[View Run](${runUrl})`]] : []),
+    ];
+    const body = [
+      marker,
+      `### 🤖 Fynnestlady Bot Action Report: ${title}`,
+      '',
+      '| Field | Value |',
+      '| --- | --- |',
+      ...tableRows.map(([k, v]) => `| **${k}** | ${v} |`),
+      ...(summary ? ['', summary] : []),
+      ...(nextSteps ? ['', `**Next Steps:** ${nextSteps}`] : []),
+    ].join('\n');
+    await api(`issues/${number}/comments`, { method: 'POST', body: { body } });
+  } catch (err) {
+    process.stderr.write(`Warning: could not post action report on PR #${number}: ${err.message}\n`);
+  }
+}
+
+/**
  * Squash-merges an eligible PR into `dev` once all required checks and specialist evidence pass.
  * @param {object} e - GitHub event payload.
  */
@@ -377,6 +411,19 @@ async function mergeDev(e) {
   // Human change requests remain blocking until their reviewer clears them.
   pr.reviews = latestReviewStates(rawReviews.filter(review => review.user?.login !== botLogin));
   const verdict = canMergeDev({ pr, checks, evidence, requiredReviews: roles, killSwitch: !enabled });
+  if (!verdict.ok) {
+    await postPrActionReport(number, {
+      actionKey: `merge-dev-blocked:${pr.head.sha}`,
+      title: 'Merge into `dev` Blocked',
+      rows: [
+        ['Action', 'Refused merge to protect project stability'],
+        ['Branch', `\`${pr.head.ref}\` → \`dev\``],
+        ['Commit', `\`${pr.head.sha}\``],
+      ],
+      summary: `**Blocking Reasons:**\n${verdict.reasons.map(r => `- ${r}`).join('\n')}`,
+      nextSteps: 'Fix all blocking findings or failing checks listed above and push a new commit to re-run verification.',
+    });
+  }
   assert(verdict.ok, `Merge blocked: ${verdict.reasons.join('; ')}`);
   assert(pr.mergeable === true, 'GitHub has not established mergeability');
   await api(`pulls/${number}/merge`, { method: 'PUT', body: { merge_method: 'squash', sha: pr.head.sha, commit_title: `${pr.title} (#${number})` } });
@@ -384,12 +431,25 @@ async function mergeDev(e) {
   assert(merged.merged === true, 'Merge API did not confirm merged state');
   await closeIssueAfterMerge(issue.number, number);
   await api(`git/refs/heads/${pr.head.ref}`, { method: 'DELETE' }).catch(() => {});
+  await postPrActionReport(number, {
+    actionKey: `merge-dev-success:${pr.head.sha}`,
+    title: 'Merged into `dev`',
+    rows: [
+      ['Action', 'Squash-merged into `dev` and deleted source branch'],
+      ['Branch', `\`${pr.head.ref}\` → \`dev\``],
+      ['Verified Commit', `\`${pr.head.sha}\``],
+      ['Linked Issue', `#${issue.number} (closed)`],
+      ['Checks Verified', `${Object.keys(checks).length} check(s) evaluated — zero failures`],
+    ],
+    summary: 'All required CI, security, quality, accessibility, design-flow, and specialist evidence gates passed.',
+  });
   await output('merged_pr', number);
 }
 
 /**
- * Squash-merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
+ * Merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
  * CI, security, quality, evidence, and `Bot final review` checks pass.
+ * Uses a merge commit (`merge_method: 'merge'`) so `dev` and `main` histories stay aligned.
  * @param {object} e - GitHub event payload.
  */
 async function mergeMain(e) {
@@ -415,11 +475,34 @@ async function mergeMain(e) {
   const botLogin = `${process.env.FYNNESTLADY_APP_SLUG || 'fynnestlady-engineering-bot'}[bot]`;
   pr.reviews = latestReviewStates(rawReviews.filter(review => review.user?.login !== botLogin));
   const verdict = canMergeMain({ pr, checks, killSwitch: !enabled });
+  if (!verdict.ok) {
+    await postPrActionReport(number, {
+      actionKey: `merge-main-blocked:${pr.head.sha}`,
+      title: 'Release to `main` Blocked',
+      rows: [
+        ['Action', 'Refused production release merge to protect project stability'],
+        ['Branch', `\`${pr.head.ref}\` → \`main\``],
+        ['Commit', `\`${pr.head.sha}\``],
+      ],
+      summary: `**Blocking Reasons:**\n${verdict.reasons.map(r => `- ${r}`).join('\n')}`,
+      nextSteps: 'Resolve all failing checks or review blockers before production promotion can proceed.',
+    });
+  }
   assert(verdict.ok, `Main merge blocked: ${verdict.reasons.join('; ')}`);
   assert(pr.mergeable === true, 'GitHub has not established mergeability');
   await api(`pulls/${number}/merge`, { method: 'PUT', body: { merge_method: 'merge', sha: pr.head.sha, commit_title: `${pr.title} (#${number})` } });
   const merged = await api(`pulls/${number}`);
   assert(merged.merged === true, 'Merge API did not confirm merged state');
+  await postPrActionReport(number, {
+    actionKey: `merge-main-success:${pr.head.sha}`,
+    title: 'Released to `main`',
+    rows: [
+      ['Action', 'Merged `dev` → `main` via merge commit (preserving shared ancestry)'],
+      ['Verified Commit', `\`${pr.head.sha}\``],
+      ['Checks Verified', `${Object.keys(checks).length} check(s) evaluated — zero failures`],
+    ],
+    summary: 'All production stability, security, quality, and `Bot final review` gates passed. Production deployment to Vercel (`https://fynnestlady.vercel.app`) has been triggered.',
+  });
   await output('merged_pr', number);
 }
 
