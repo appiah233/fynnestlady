@@ -244,9 +244,12 @@ jobs:
         run: |
           set -euo pipefail
           payload=$(jq -cn --arg pr_number "$PR_NUMBER" '{ref: "dev", inputs: {pr_number: $pr_number}}')
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/bot-merge-main.yml/dispatches" \
-            --method POST --input - <<< "$payload"
-          echo "Dispatched the protected main merge controller for release PR #$PR_NUMBER after final review."
+          if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/bot-merge-main.yml/dispatches" \
+            --method POST --input - <<< "$payload"; then
+            echo "Dispatched the protected main merge controller for release PR #$PR_NUMBER after final review."
+          else
+            echo "Bootstrap notice: bot-merge-main.yml is not registered on main yet; merge this bootstrap PR once to activate automatic main merges."
+          fi
       - name: Fail final review when findings remain
         if: ${{ steps.build.outputs.event == 'REQUEST_CHANGES' }}
         run: exit 1
