@@ -94,6 +94,7 @@ test("admin page loads shop management data only after successful authorization"
     "@/lib/auth/admin.server": { getAdminSession: () => session },
     "@/lib/data/store.server": { listManagedProducts: reader("products"), listDiscounts: reader("discounts") },
     "@/lib/data/customer-inbox.server": { listInboxMessages: reader("messages") },
+    "@/lib/data/shop-insights.server": { readShopInsights: () => { reads.push("insights"); return { traffic: { state: "off" }, sales: { state: "off" } }; } },
   });
   assert.ok(find(await page(), (node) => node.props.href === "/sign-in?continue=admin"));
   session = { authorized: false, reason: "forbidden" };
@@ -102,6 +103,84 @@ test("admin page loads shop management data only after successful authorization"
   session = { authorized: true, mode: "clerk", userId: "verified-admin" };
   const dashboard = await page();
   assert.equal(dashboard.type, "test-dashboard");
-  assert.deepEqual(reads.sort(), ["discounts", "messages", "products"]);
+  assert.deepEqual(reads.sort(), ["discounts", "insights", "messages", "products"]);
   assert.ok(Array.isArray(dashboard.props.initialProducts));
+  assert.equal(dashboard.props.insights.traffic.state, "off");
+});
+
+test("navigation returns a private boolean only for a Clerk-authorized admin", async () => {
+  let session;
+  const { GET, dynamic } = fixture("../src/app/api/admin/navigation/route.ts", {
+    "next/server": { NextResponse: { json: (body, init) => ({ body, ...init }) } },
+    "@/lib/auth/admin.server": { getAdminSession: async () => session },
+  });
+  assert.equal(dynamic, "force-dynamic");
+  for (const [identity, allowed] of [
+    [{ authorized: false, mode: "clerk", reason: "unauthenticated" }, false],
+    [{ authorized: false, mode: "clerk", reason: "forbidden", userId: "shopper" }, false],
+    [{ authorized: true, mode: "local-dev", userId: "local-admin" }, false],
+    [{ authorized: true, mode: "clerk", userId: "verified-admin" }, true],
+  ]) {
+    session = identity;
+    const response = await GET();
+    assert.equal(response.status, allowed ? 200 : 403);
+    assert.equal(response.headers["Cache-Control"], "private, no-store");
+    assert.equal(JSON.stringify(response.body), JSON.stringify({ canManageShop: allowed }));
+  }
+});
+
+test("Manage Shop follows Contact on desktop and mobile only for the active allowed session", () => {
+  let auth = { isLoaded: true, isSignedIn: true, sessionId: "session-admin" };
+  let authorizedSession = "session-admin";
+  let useClerk = true;
+  const modules = {
+    ...ui,
+    "react": {
+      useEffect: () => {},
+      useState: (initial) => [
+        initial === null ? authorizedSession : initial === false ? true : initial,
+        () => {},
+      ],
+      useMemo: () => [],
+    },
+    "@clerk/nextjs": { Show: "test-show", UserButton: "test-user-button", useAuth: () => auth },
+    "next/navigation": { usePathname: () => "/admin", useRouter: () => ({}) },
+    "lucide-react": Object.fromEntries(["Menu", "Search", "ShoppingCart", "ShieldCheck", "User", "X"].map((key) => [key, "test-icon"])),
+    "@/components/cart-provider": { useCart: () => ({ itemCount: 0 }) },
+    "@/lib/data/products": { VERIFIED_PRODUCTS: [] },
+    "@/lib/utils": { formatPrice: () => "" },
+    "@/lib/env": { isClerkConfigured: () => useClerk },
+  };
+  const { Header } = fixture("../src/components/header.tsx", modules);
+  function collect(element, predicate) {
+    if (Array.isArray(element)) return element.flatMap((x) => collect(x, predicate));
+    if (!element?.props) return [];
+    return [...(predicate(element) ? [element] : []), ...collect(element.props.children, predicate)];
+  }
+  for (const [identity, approved, configured, visible] of [
+    [auth, "session-admin", true, true],
+    [{ ...auth, sessionId: "session-shopper" }, "session-admin", true, false],
+    [{ ...auth, isSignedIn: false, sessionId: null }, "session-admin", true, false],
+    [{ ...auth, isLoaded: false }, "session-admin", true, false],
+    [auth, null, true, false],
+    [auth, "session-admin", false, false],
+  ]) {
+    auth = identity;
+    authorizedSession = approved;
+    useClerk = configured;
+    let element = Header();
+    while (typeof element.type === "function") element = element.type(element.props);
+    for (const label of ["Main navigation", "Mobile navigation"]) {
+      const navigation = find(element, (x) => x.props["aria-label"] === label);
+      const links = collect(navigation, (x) => x.type === "test-link");
+      assert.equal(links.some((x) => x.props.href === "/admin"), visible, label);
+      assert.equal(links.at(visible ? -2 : -1).props.href, "/contact", label);
+      if (visible) {
+        assert.equal(links.at(-1).props.href, "/admin", label);
+        assert.equal(links.at(-1).props["aria-current"], "page", label);
+      }
+    }
+    const allLinks = collect(element, (x) => x.type === "test-link");
+    assert.equal(allLinks.filter((x) => x.props.href === "/admin").length, visible ? 2 : 0);
+  }
 });

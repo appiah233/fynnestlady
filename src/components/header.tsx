@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,7 +11,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { Show, UserButton } from "@clerk/nextjs";
+import { Show, UserButton, useAuth } from "@clerk/nextjs";
 import { Logo } from "@/components/ui/logo";
 import { useCart } from "@/components/cart-provider";
 import { VERIFIED_PRODUCTS } from "@/lib/data/products";
@@ -28,7 +28,46 @@ const NAV_LINKS = [
   { label: "Contact", href: "/contact" },
 ] as const;
 
+const MANAGE_SHOP = { label: "Manage Shop", href: "/admin" } as const;
+
 export function Header() {
+  return isClerkConfigured()
+    ? <ClerkHeader />
+    : <HeaderContents canManageShop={false} />;
+}
+
+function ClerkHeader() {
+  const { isLoaded, isSignedIn, sessionId } = useAuth();
+  const session = isLoaded && isSignedIn ? sessionId ?? null : null;
+  const [authorizedSession, setAuthorizedSession] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+
+    const request = new AbortController();
+    const check = async () => {
+      try {
+        const response = await fetch("/api/admin/navigation", {
+          cache: "no-store",
+          signal: request.signal,
+        });
+        const result = response.ok ? await response.json() : null;
+        if (!request.signal.aborted) {
+          setAuthorizedSession(result?.canManageShop === true ? session : null);
+        }
+      } catch {
+        if (!request.signal.aborted) setAuthorizedSession(null);
+      }
+    };
+    void check();
+    return () => request.abort();
+  }, [session]);
+
+  return <HeaderContents canManageShop={session !== null && authorizedSession === session} />;
+}
+
+function HeaderContents({ canManageShop }: { canManageShop: boolean }) {
+  const navigation = canManageShop ? [...NAV_LINKS, MANAGE_SHOP] : NAV_LINKS;
   const pathname = usePathname();
   const router = useRouter();
   const { itemCount } = useCart();
@@ -69,43 +108,6 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full">
-      {/* Exact 40px Top Utility Bar */}
-      <div className="h-10 bg-[#222222] text-[12px] text-white/80">
-        <div className="container-page flex h-full items-center justify-between gap-4">
-          <p className="m-0 flex items-center gap-2 truncate font-medium text-white/90">
-            <span>Fynnestlady Home</span>
-            <span className="text-white/35" aria-hidden="true">
-              |
-            </span>
-            <span className="font-normal text-white/75">Skincare Care</span>
-          </p>
-
-          <p className="m-0 hidden text-white/75 md:block">
-            Ghana &amp; international delivery &bull; Verified skincare
-            formulations
-          </p>
-
-          <div className="flex shrink-0 items-center gap-4">
-            <Link
-              href="/contact"
-              className="text-white/80 no-underline transition-colors hover:text-white"
-            >
-              Contact
-            </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1 text-white/80 no-underline transition-colors hover:text-white"
-            >
-              <ShieldCheck
-                className="h-3.5 w-3.5 text-[#d9b061]"
-                aria-hidden="true"
-              />
-              <span>Admin</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-
       {/* Exact 80px Jet-Black Main Navbar */}
       <div className="h-20 bg-[#000000] text-white">
         <div className="container-page flex h-full items-center justify-between gap-2 sm:gap-4">
@@ -126,9 +128,9 @@ export function Header() {
           {/* Center: Clean white category navigation (desktop) */}
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-6 lg:flex xl:gap-7"
+            className="hidden items-center gap-4 xl:flex 2xl:gap-7"
           >
-            {NAV_LINKS.map((link) => {
+            {navigation.map((link) => {
               const active = isActivePath(link.href);
               return (
                 <Link
@@ -136,12 +138,14 @@ export function Header() {
                   href={link.href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "inline-flex min-h-11 items-center text-[14px] font-medium no-underline transition-colors",
+                    "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-[14px] font-medium no-underline transition-colors",
+                    link.href === "/admin" ? "text-[#d9b061]" : "",
                     active
                       ? "text-white underline decoration-2 underline-offset-8"
                       : "text-white hover:text-white/75",
                   ].join(" ")}
                 >
+                  {link.href === "/admin" && <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
                   {link.label}
                 </Link>
               );
@@ -223,7 +227,7 @@ export function Header() {
               aria-label={
                 mobileOpen ? "Close navigation menu" : "Open navigation menu"
               }
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:text-white/75 lg:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:text-white/75 xl:hidden"
             >
               {mobileOpen ? (
                 <X className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
@@ -312,10 +316,10 @@ export function Header() {
           <nav
             id="mobile-nav-drawer"
             aria-label="Mobile navigation"
-            className="border-t border-white/10 bg-[#111111] lg:hidden"
+            className="border-t border-white/10 bg-[#111111] xl:hidden"
           >
             <div className="container-page flex flex-col py-3">
-              {NAV_LINKS.map((link) => {
+              {navigation.map((link) => {
                 const active = isActivePath(link.href);
                 return (
                   <Link
@@ -324,24 +328,18 @@ export function Header() {
                     onClick={() => setMobileOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={[
-                      "flex min-h-11 items-center px-2 text-[14px] font-medium no-underline transition-colors",
+                      "flex min-h-11 items-center gap-2 px-2 text-[14px] font-medium no-underline transition-colors",
+                      link.href === "/admin" ? "text-[#d9b061]" : "",
                       active
                         ? "text-white underline underline-offset-4"
                         : "text-white/85 hover:text-white",
                     ].join(" ")}
                   >
+                    {link.href === "/admin" && <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
                     {link.label}
                   </Link>
                 );
               })}
-              <Link
-                href="/admin"
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-11 items-center gap-2 px-2 text-[14px] font-medium text-[#d9b061] no-underline transition-colors hover:text-white"
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Store Admin</span>
-              </Link>
             </div>
           </nav>
         )}

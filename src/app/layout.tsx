@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { CartProvider } from "@/components/cart-provider";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { ShopInsightsConsent } from "@/components/shop-insights-consent";
 import { BackToTop } from "@/components/ui/back-to-top";
 
 const outfit = Outfit({
@@ -38,7 +39,7 @@ export default function RootLayout({
             <Suspense
               fallback={
                 <div
-                  className="min-h-[120px] bg-black"
+                  className="h-20 bg-black"
                   aria-hidden="true"
                 />
               }
@@ -49,6 +50,7 @@ export default function RootLayout({
               {children}
             </main>
             <Footer />
+            <ShopInsightsConsent />
             <BackToTop />
           </CartProvider>
         </body>

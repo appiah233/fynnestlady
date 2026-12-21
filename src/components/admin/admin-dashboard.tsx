@@ -15,6 +15,8 @@ import {
   Tag,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { ShopInsightsPanel } from "@/components/admin/shop-insights-panel";
+import type { ShopInsights } from "@/lib/shop-insights";
 import { ProductManager } from "@/components/admin/product-manager";
 import { DiscountManager } from "@/components/admin/discount-manager";
 import { MessageManager } from "@/components/admin/message-manager";
@@ -30,6 +32,7 @@ interface AdminDashboardProps {
   initialProducts: Product[];
   initialMessages: CustomerMessage[] | null;
   initialDiscounts: DiscountRule[];
+  insights: ShopInsights;
   sessionMode: string;
   adminEmail?: string | null;
 }
@@ -38,6 +41,7 @@ export function AdminDashboard({
   initialProducts,
   initialMessages,
   initialDiscounts,
+  insights,
   sessionMode,
   adminEmail,
 }: AdminDashboardProps) {
@@ -274,6 +278,8 @@ export function AdminDashboard({
             </button>
           </div>
         </section>
+
+        <ShopInsightsPanel insights={insights} />
 
         {/* 3 Accessible Control Tabs */}
         <div className="rounded-[14px] border border-[#eeeeee] bg-white">
