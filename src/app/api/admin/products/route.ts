@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin.server";
-import { requireLocalCatalogueFixtureWrite } from "@/lib/data/catalogue-write-guard.server";
+import { catalogueSameOrigin, catalogueUnavailable, catalogueWriteMode } from "@/lib/data/catalogue-write-guard.server";
+import { CatalogueUnavailable, createDurableProduct, durableCatalogueEnabled, listDurableProducts } from "@/lib/data/catalogue-durable.server";
 import { invalidateCatalogueCache } from "@/lib/data/products.server";
 import {
   createManagedProduct,
@@ -9,7 +10,7 @@ import {
   StoreValidationError,
 } from "@/lib/data/store.server";
 
-async function requireAdmin(write = false) {
+async function requireAdmin() {
   const session = await getAdminSession();
   if (!session.authorized) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
@@ -23,7 +24,7 @@ async function requireAdmin(write = false) {
       { status }
     );
   }
-  return write ? requireLocalCatalogueFixtureWrite(session) : null;
+  return session;
 }
 
 function safeRevalidate(paths: string[]) {
@@ -37,16 +38,28 @@ function safeRevalidate(paths: string[]) {
 }
 
 export async function GET() {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
-
-  const products = await listManagedProducts();
-  return NextResponse.json({ products }, { status: 200 });
+  const session = await requireAdmin();
+  if (session instanceof Response) return session;
+  try {
+    const products = durableCatalogueEnabled()
+      ? session.mode === "clerk" ? await listDurableProducts() : null
+      : await listManagedProducts();
+    return products ? NextResponse.json({ products }, {
+      headers: { "Cache-Control": "private, no-store" },
+    }) : catalogueUnavailable();
+  } catch {
+    return catalogueUnavailable();
+  }
 }
 
 export async function POST(request: Request) {
-  const blocked = await requireAdmin(true);
-  if (blocked) return blocked;
+  const session = await requireAdmin();
+  if (session instanceof Response) return session;
+  const mode = catalogueWriteMode(session);
+  if (mode === "disabled") return catalogueUnavailable();
+  if (mode === "durable" && !catalogueSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin catalogue write denied." }, { status: 403 });
+  }
 
   let body: unknown;
   try {
@@ -59,11 +72,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const product = await createManagedProduct(body);
+    const product = await (mode === "durable" ? createDurableProduct : createManagedProduct)(body);
     invalidateCatalogueCache();
     safeRevalidate(["/", "/shop", "/admin", `/shop/${product.slug}`]);
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
+    if (error instanceof CatalogueUnavailable) return catalogueUnavailable();
     if (error instanceof StoreValidationError) {
       return NextResponse.json(
         { error: error.message, fieldErrors: error.fieldErrors },

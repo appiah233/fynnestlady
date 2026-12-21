@@ -1,6 +1,6 @@
 /**
  * The fixture store is intentionally not an admin backend for hosted deployments.
- * Configured Supabase is read-only until durable catalogue writes are implemented.
+ * This helper only controls the original local fixture mode.
  */
 export function allowsLocalCatalogueFixtureWrites({
   nodeEnv,

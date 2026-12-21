@@ -12,6 +12,7 @@ import {
   type SetStateAction,
 } from "react";
 import Image from "next/image";
+import { CATALOGUE_IMAGE_LIMIT } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -97,7 +98,7 @@ interface ProductFormState {
 }
 
 function minorToMajorGhs(amount: number): number {
-  return Number.isInteger(amount) && amount >= 1000 ? amount / 100 : amount;
+  return amount / 100;
 }
 
 function computePercentOff(
@@ -344,6 +345,11 @@ export function ProductManager({
       return;
     }
 
+    if (file.size > CATALOGUE_IMAGE_LIMIT) {
+      setUploadError("Image must be 4 MB or smaller.");
+      return;
+    }
+
     setIsUploadingImage(true);
     setUploadError(null);
 
@@ -522,7 +528,7 @@ export function ProductManager({
         `FL-${trimmedName
           .replace(/[^a-zA-Z0-9]/g, "")
           .slice(0, 6)
-          .toUpperCase()}`,
+          .toUpperCase()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       name: `${trimmedName} — ${size}`,
       size,
       price: priceMinor,
@@ -563,8 +569,8 @@ export function ProductManager({
       variants: nextVariants,
     };
 
-    if (compareAtMinor !== undefined) {
-      payload.compareAtPrice = compareAtMinor;
+    if (compareAtMinor !== undefined || editingProduct) {
+      payload.compareAtPrice = compareAtMinor ?? null;
     }
 
     setIsSaving(true);
@@ -1643,7 +1649,7 @@ export function ProductManager({
         <p className="mt-2 text-sm text-[#666666]">
           Are you sure you want to permanently remove{" "}
           <strong className="text-[#111111]">{deletingProduct?.name}</strong>{" "}
-          from the Fynnestlady catalogue? This action cannot be undone.
+          from the Fynnestlady catalogue? This removes the listing from the shop.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
