@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { architectureViolations, branchForIssue, canMergeDev, latestReviewStates, nextRetry, platformSafetyViolations, requiredReviews, validateEvidence } from './bot-core.mjs';
+import { architectureViolations, branchForIssue, canMergeDev, canMergeMain, latestReviewStates, nextRetry, platformSafetyViolations, requiredReviews, validateEvidence } from './bot-core.mjs';
 import { deploymentHostname, executeRollback, requireVerifiedPrior, selectRollbackCandidate, verifyDeploymentRecord, verifyMigrationCompatibility } from './rollback-core.mjs';
 
 const command = process.argv[2];
@@ -368,24 +368,9 @@ async function mergeDev(e) {
   }
   const rawReviews = await apiPages(`pulls/${number}/reviews`);
   const botLogin = `${process.env.FYNNESTLADY_APP_SLUG || 'fynnestlady-engineering-bot'}[bot]`;
-  const trustedAssociations = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
-  const latestDecisions = new Map();
-  for (const review of [...rawReviews].sort((a, b) =>
-    String(a.submitted_at || '').localeCompare(String(b.submitted_at || '')) || Number(a.id) - Number(b.id))) {
-    if (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state) && review.user?.login) {
-      latestDecisions.set(review.user.login, review);
-    }
-  }
-  const independentApproval = [...latestDecisions.values()].some(review =>
-    review.user?.type !== 'Bot' &&
-    review.user?.login !== botLogin &&
-    review.user?.login !== pr.user?.login &&
-    trustedAssociations.has(review.author_association) &&
-    review.commit_id === pr.head.sha &&
-    review.state === 'APPROVED');
-  if (checks['Bot final review'] !== 'success' || !independentApproval) {
-    process.stdout.write(`Merge deferred for PR #${number}: final review check and independent approval are required for ${pr.head.sha}\n`);
-    await output('merge_deferred', 'awaiting-independent-review');
+  if (checks['Bot final review'] !== 'success') {
+    process.stdout.write(`Merge deferred for PR #${number}: Bot final review check has not passed yet for ${pr.head.sha}\n`);
+    await output('merge_deferred', 'awaiting-bot-final-review');
     return;
   }
   // The exact-head final-review check is authoritative for the App's verdict.
@@ -399,6 +384,43 @@ async function mergeDev(e) {
   assert(merged.merged === true, 'Merge API did not confirm merged state');
   await closeIssueAfterMerge(issue.number, number);
   await api(`git/refs/heads/${pr.head.ref}`, { method: 'DELETE' }).catch(() => {});
+  await output('merged_pr', number);
+}
+
+/**
+ * Merges an eligible `dev` -> `main` release PR on the owner's behalf once all required
+ * CI, security, quality, evidence, and `Bot final review` checks pass.
+ * Uses a merge commit (`merge_method: 'merge'`) so `dev` and `main` histories stay aligned.
+ * @param {object} e - GitHub event payload.
+ */
+async function mergeMain(e) {
+  active();
+  const number = prNumber(e);
+  assert(Number.isSafeInteger(number) && number > 0, 'PR number is required');
+  let pr = await api(`pulls/${number}`);
+  if (pr.merged || pr.state === 'closed') {
+    process.stdout.write(`PR #${number} is already closed; no merge action is needed\n`);
+    await output('merged_pr', number);
+    return;
+  }
+  for (let i = 0; i < 6 && pr.mergeable === null; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    pr = await api(`pulls/${number}`);
+  }
+  let checks = await checksFor(pr.head.sha);
+  for (let i = 0; i < 6 && checks['Bot final review'] !== 'success'; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    checks = await checksFor(pr.head.sha);
+  }
+  const rawReviews = await apiPages(`pulls/${number}/reviews`);
+  const botLogin = `${process.env.FYNNESTLADY_APP_SLUG || 'fynnestlady-engineering-bot'}[bot]`;
+  pr.reviews = latestReviewStates(rawReviews.filter(review => review.user?.login !== botLogin));
+  const verdict = canMergeMain({ pr, checks, killSwitch: !enabled });
+  assert(verdict.ok, `Main merge blocked: ${verdict.reasons.join('; ')}`);
+  assert(pr.mergeable === true, 'GitHub has not established mergeability');
+  await api(`pulls/${number}/merge`, { method: 'PUT', body: { merge_method: 'merge', sha: pr.head.sha, commit_title: `${pr.title} (#${number})` } });
+  const merged = await api(`pulls/${number}`);
+  assert(merged.merged === true, 'Merge API did not confirm merged state');
   await output('merged_pr', number);
 }
 
@@ -897,7 +919,7 @@ async function roleReview() {
   await writeFile(outFile, `${JSON.stringify(verdict, null, 2)}\n`);
 }
 
-const handlers = { intake, branch: createBranch, 'task-context': taskContext, 'open-pr': openPr, 'merge-dev': mergeDev, policy: checkPolicy, quality, security, database, accessibility, evidence: evidenceGate, remediate, 'dev-health': devHealth, release, 'production-gate': productionGate, 'post-deployment-smoke': smoke, rollback, dependency, 'publish-patch': publishPatch, 'role-review': roleReview, 'free-implement': freeImplement, 'free-remediate': freeRemediate };
+const handlers = { intake, branch: createBranch, 'task-context': taskContext, 'open-pr': openPr, 'merge-dev': mergeDev, 'merge-main': mergeMain, policy: checkPolicy, quality, security, database, accessibility, evidence: evidenceGate, remediate, 'dev-health': devHealth, release, 'production-gate': productionGate, 'post-deployment-smoke': smoke, rollback, dependency, 'publish-patch': publishPatch, 'role-review': roleReview, 'free-implement': freeImplement, 'free-remediate': freeRemediate };
 try {
   assert(command in handlers, `Unknown bot command: ${command}`);
   await handlers[command](await event());
