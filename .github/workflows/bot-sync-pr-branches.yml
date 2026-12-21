@@ -131,7 +131,27 @@ jobs:
             try {
               await api(`pulls/${pr.number}/update-branch`, 'PUT', { expected_head_sha: expectedHead });
               synced.push(pr.number);
-              console.log(`PR #${pr.number}: updated branch with latest ${pr.base.ref} (was ${behindBy} commit(s) behind); synchronize will rerun CI.`);
+              const syncMarker = `<!-- fynnestlady-action:branch-sync:${expectedHead} -->`;
+              const comments = await allComments(pr.number);
+              if (!comments.some(comment => (comment.body || '').includes(syncMarker))) {
+                const runUrl = `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID || ''}`;
+                await api(`issues/${pr.number}/comments`, 'POST', {
+                  body: [
+                    syncMarker,
+                    '### 🤖 Fynnestlady Bot Action Report: Branch Updated',
+                    '',
+                    '| Field | Value |',
+                    '| --- | --- |',
+                    `| **Action** | Merged latest \`${pr.base.ref}\` into \`${pr.head.ref}\` |`,
+                    `| **Commits Behind** | ${behindBy} |`,
+                    `| **Previous Head SHA** | \`${expectedHead}\` |`,
+                    `| **Workflow Run** | [View Run](${runUrl}) |`,
+                    '',
+                    '**Next Steps:** A fresh CI and `FynnestladyPRBot` review cycle has been triggered on the updated branch.',
+                  ].join('\n'),
+                });
+              }
+              console.log(`PR #${pr.number}: updated branch with latest ${pr.base.ref} (was ${behindBy} commit(s) behind); posted action report.`);
             } catch (error) {
               const latest = await settledPull(pr.number);
               if (latest.head?.sha !== expectedHead) {
