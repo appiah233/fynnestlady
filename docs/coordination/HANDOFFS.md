@@ -199,3 +199,7 @@ Next action: Review the additive migration and provision isolated staging creden
 ## Issue #78 — Production Catalogue Fallback & Main-to-Dev Sync
 
 - Synchronized \main\ release commit \1b158a\ (PR #74) into \dev\ while preserving PR #75, #76, #77, and #79 (\src/lib/data/products.server.ts\ resilient fallback and \src/app/error.tsx\) so release PR #80 (\dev\ -> \main\) merges cleanly without conflicts.
+
+## Issue #92 — Final Main-to-Dev Ancestry Sync
+
+- Reconciled historical squash commit \5a51d1c\ (PR #85) from \main\ into \dev\ while preserving \dev\'s latest bot stability guard, auto-sync, and merge-commit release flow so \dev\ and \main\ never conflict again.
