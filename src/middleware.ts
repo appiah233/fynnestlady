@@ -2,6 +2,11 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { isClerkConfigured } from "@/lib/env";
 import { getSecurityHeaders } from "@/lib/security/headers";
+import {
+  getTrustedClientIp,
+  isContentLengthTooLarge,
+  MAX_JSON_BODY_BYTES,
+} from "@/lib/security/request-ip";
 
 const handleClerk = clerkMiddleware();
 
@@ -16,7 +21,7 @@ function checkRateLimit(
   key: string,
   maxRequests: number,
   windowMs: number,
-): { allowed: boolean; retryAfterSec: number } {
+): { allowed: boolean; retryAfterSec: number; remaining: number } {
   const now = Date.now();
   // Prune expired buckets occasionally to keep memory bounded
   if (rateLimitStore.size > 2000) {
@@ -27,24 +32,25 @@ function checkRateLimit(
   const existing = rateLimitStore.get(key);
   if (!existing || existing.resetAt <= now) {
     rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfterSec: 0 };
+    return {
+      allowed: true,
+      retryAfterSec: 0,
+      remaining: Math.max(0, maxRequests - 1),
+    };
   }
   if (existing.count >= maxRequests) {
     return {
       allowed: false,
       retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+      remaining: 0,
     };
   }
   existing.count += 1;
-  return { allowed: true, retryAfterSec: 0 };
-}
-
-function getClientIp(request: NextRequest): string {
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp;
-  const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (xff) return xff;
-  return "unknown";
+  return {
+    allowed: true,
+    retryAfterSec: 0,
+    remaining: Math.max(0, maxRequests - existing.count),
+  };
 }
 
 function applySecurityHeaders(response: Response): Response {
@@ -96,40 +102,61 @@ export default async function middleware(
     );
   }
 
-  // 2. Sliding-window edge rate limiting on public & admin API endpoints
+  // 2. Reject oversized JSON API payloads early at the edge (excluding multipart upload)
+  if (
+    pathname.startsWith("/api/") &&
+    pathname !== "/api/admin/upload" &&
+    ["POST", "PUT", "PATCH"].includes(method) &&
+    isContentLengthTooLarge(request.headers, MAX_JSON_BODY_BYTES)
+  ) {
+    return applySecurityHeaders(
+      NextResponse.json(
+        { error: "Request payload exceeds the maximum allowed size." },
+        { status: 413 },
+      ),
+    );
+  }
+
+  // 3. Sliding-window edge rate limiting on all API endpoints (specific + catch-all)
   if (pathname.startsWith("/api/")) {
-    const ip = getClientIp(request);
-    let limit = 0;
-    let windowMs = 0;
-    let scope = "";
+    const ip = getTrustedClientIp(request.headers);
+    let limit = 60;
+    let windowMs = 5 * 60_000;
+    let scope = "api-default";
 
     if (pathname === "/api/messages" && method === "POST") {
       limit = 10;
       windowMs = 10 * 60_000;
       scope = "messages";
     } else if (pathname === "/api/discounts/validate" && method === "POST") {
-      limit = 30;
+      limit = 20;
       windowMs = 10 * 60_000;
       scope = "discounts";
+    } else if (pathname === "/api/checkout/session") {
+      limit = 30;
+      windowMs = 5 * 60_000;
+      scope = "checkout-session";
     } else if (pathname.startsWith("/api/admin/")) {
       limit = 120;
       windowMs = 5 * 60_000;
       scope = "admin";
     }
 
-    if (limit > 0) {
-      const verdict = checkRateLimit(`${scope}:${ip}`, limit, windowMs);
-      if (!verdict.allowed) {
-        return applySecurityHeaders(
-          NextResponse.json(
-            { error: "Too many requests. Please try again shortly." },
-            {
-              status: 429,
-              headers: { "Retry-After": String(verdict.retryAfterSec) },
+    const verdict = checkRateLimit(`${scope}:${ip}`, limit, windowMs);
+    if (!verdict.allowed) {
+      return applySecurityHeaders(
+        NextResponse.json(
+          { error: "Too many requests. Please try again shortly." },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(verdict.retryAfterSec),
+              "X-RateLimit-Limit": String(limit),
+              "X-RateLimit-Remaining": "0",
             },
-          ),
-        );
-      }
+          },
+        ),
+      );
     }
   }
 

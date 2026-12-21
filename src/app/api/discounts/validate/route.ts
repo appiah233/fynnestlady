@@ -5,17 +5,17 @@ import {
   normalizeDiscountCode,
 } from "@/lib/data/discounts";
 import { getDiscountByCode } from "@/lib/data/store.server";
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from "@/lib/security/request-ip";
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const parsed = await readBoundedJson(request, MAX_JSON_BODY_BYTES);
+  if (!parsed.ok) {
     return NextResponse.json(
-      { valid: false, error: "Invalid JSON payload." },
-      { status: 400 }
+      { valid: false, error: parsed.error },
+      { status: parsed.status }
     );
   }
+  const body = parsed.data;
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json(

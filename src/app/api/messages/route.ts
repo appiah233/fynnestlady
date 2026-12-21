@@ -1,30 +1,32 @@
 import { NextResponse } from "next/server";
 import { validateMessageInput } from "@/lib/data/messages";
 import { saveContactMessage } from "@/lib/data/contact-writer.server";
+import {
+  getTrustedClientIp,
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+} from "@/lib/security/request-ip";
 import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const parsed = await readBoundedJson(request, MAX_JSON_BODY_BYTES);
+  if (!parsed.ok) {
     return NextResponse.json(
       {
-        error: "Invalid JSON payload.",
-        fieldErrors: { _form: "Invalid JSON payload." },
+        error: parsed.error,
+        fieldErrors: { _form: parsed.error },
       },
-      { status: 400 },
+      { status: parsed.status },
     );
   }
+  const body = parsed.data;
 
   const rawBody =
     body && typeof body === "object"
       ? (body as Record<string, unknown>)
       : {};
-  const clientIp =
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    null;
+  const trustedIp = getTrustedClientIp(request.headers);
+  const clientIp = trustedIp === "unknown" ? null : trustedIp;
 
   const turnstileCheck = await verifyTurnstileToken({
     token: rawBody["cf-turnstile-response"],
