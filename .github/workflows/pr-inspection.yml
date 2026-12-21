@@ -29,6 +29,7 @@ jobs:
         with:
           app-id: ${{ secrets.FYNNESTLADY_APP_ID }}
           private-key: ${{ secrets.FYNNESTLADY_APP_PRIVATE_KEY }}
+          permission-contents: write
           permission-pull-requests: write
       - name: Mark draft PR ready for review
         env:
