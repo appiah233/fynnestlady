@@ -76,7 +76,7 @@ export default async function AdminPage() {
             <div className="mt-7 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
               {!isForbidden && (
                 <Link
-                  href="/sign-in"
+                  href="/sign-in?continue=admin"
                   className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#111111] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#7c184a] hover:text-white sm:w-auto"
                 >
                   Sign In to Admin
