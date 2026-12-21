@@ -3,7 +3,7 @@ import { ArrowRight, MessageCircle } from "lucide-react";
 import { CatalogBrowser } from "@/components/shop/catalog-browser";
 import { fetchAllProducts } from "@/lib/data/products.server";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function HomePage() {
   const products = await fetchAllProducts();
