@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import {
   architectureViolations,
   branchForIssue,
-  canMergeDev,  canMergeOldPr,  latestReviewStates,  nextRetry,
+  canMergeDev,
+  canMergeMain,
+  canMergeOldPr,
+  designAndQualityAudit,
+  latestReviewStates,
+  nextRetry,
   platformSafetyViolations,
   REQUIRED_CHECKS,
   requiredReviews,
@@ -336,4 +341,71 @@ test('canMergeOldPr safely allows merge only if it does not harm current applica
     reviews: [{ state: 'CHANGES_REQUESTED' }],
   };
   assert.equal(canMergeOldPr({ pr: requestedChangesPr }).ok, false);
+});
+
+test('canMergeMain allows only verified dev -> main release PRs with all checks passing', () => {
+  const checks = Object.fromEntries([...REQUIRED_CHECKS, 'Bot final review'].map(c => [c, 'success']));
+  const releasePr = {
+    number: 80,
+    base: { ref: 'main' },
+    head: { ref: 'dev', sha: HEAD },
+    draft: false,
+    state: 'open',
+    mergeable: true,
+    mergeable_state: 'clean',
+    reviews: [],
+  };
+
+  assert.equal(canMergeMain({ pr: releasePr, checks }).ok, true);
+
+  // Feature branches may never auto-merge directly to main
+  const featureToMain = { ...releasePr, head: { ref: 'feature/99-direct', sha: HEAD } };
+  assert.equal(canMergeMain({ pr: featureToMain, checks }).ok, false);
+
+  // Missing Bot final review blocks merge
+  const missingBotReview = { ...checks, 'Bot final review': 'failure' };
+  assert.equal(canMergeMain({ pr: releasePr, checks: missingBotReview }).ok, false);
+
+  // Dirty merge state blocks merge
+  assert.equal(canMergeMain({ pr: { ...releasePr, mergeable_state: 'dirty' }, checks }).ok, false);
+
+  // Human CHANGES_REQUESTED blocks merge
+  assert.equal(
+    canMergeMain({ pr: { ...releasePr, reviews: [{ state: 'CHANGES_REQUESTED' }] }, checks }).ok,
+    false
+  );
+
+  // Kill switch blocks merge
+  assert.equal(canMergeMain({ pr: releasePr, checks, killSwitch: true }).ok, false);
+});
+
+test('designAndQualityAudit verifies scope, design flow, and code quality with actionable fixes', () => {
+  const clean = designAndQualityAudit({
+    changedPaths: ['src/components/ui/badge.tsx'],
+    changedTexts: ['export function Badge({ label }: { label: string }) { return <span>{label}</span>; }'],
+    prBody: '# Scope\nUpdate the storefront Badge component styling and props.\n# Security impact\nNone.',
+    baseRef: 'dev',
+    headRef: 'feature/83-clean',
+  });
+  assert.equal(clean.ok, true);
+  assert.equal(clean.findings.length, 0);
+
+  const dirty = designAndQualityAudit({
+    changedPaths: ['src/components/bad.tsx', 'src/app/api/secret/route.ts'],
+    changedTexts: [
+      'import { Sparkles } from "lucide-react";\nexport function Bad(x: any) {\n  console.log(x);\n  try { return x; } catch {}\n}\n',
+      'export async function GET() { return Response.json({ ok: true }); }',
+    ],
+    prBody: '# Scope\nMinor copy update on homepage.\n# Security impact\nNone.',
+    baseRef: 'main',
+    headRef: 'feature/99-skip-dev',
+  });
+  assert.equal(dirty.ok, false);
+  assert.ok(dirty.findings.some(f => f.category === 'design-flow' && /Sparkles/.test(f.issue)));
+  assert.ok(dirty.findings.some(f => f.category === 'design-flow' && /targets `main` directly/.test(f.issue)));
+  assert.ok(dirty.findings.some(f => f.category === 'scope' && /API routes/.test(f.issue)));
+  assert.ok(dirty.findings.some(f => f.category === 'code-quality' && /console\.log/.test(f.issue)));
+  assert.ok(dirty.findings.some(f => f.category === 'code-quality' && /any/.test(f.issue)));
+  assert.ok(dirty.findings.some(f => f.category === 'code-quality' && /catch/.test(f.issue)));
+  assert.ok(dirty.findings.every(f => typeof f.fix === 'string' && f.fix.length > 10));
 });
