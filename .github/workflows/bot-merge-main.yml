@@ -56,7 +56,7 @@ jobs:
           echo "skip=false" >> "$GITHUB_OUTPUT"
       - name: Mint dedicated GitHub App token
         if: ${{ steps.pull.outputs.skip != 'true' }}
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
         id: app
         with:
           app-id: ${{ secrets.FYNNESTLADY_APP_ID }}
