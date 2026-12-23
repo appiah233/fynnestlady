@@ -203,3 +203,10 @@ Next action: Review the additive migration and provision isolated staging creden
 ## Issue #92 — Final Main-to-Dev Ancestry Sync
 
 - Reconciled historical squash commit \5a51d1c\ (PR #85) from \main\ into \dev\ while preserving \dev\'s latest bot stability guard, auto-sync, and merge-commit release flow so \dev\ and \main\ never conflict again.
+
+## 2026-12-23 — Dexta — Issue #117
+Scope: Owner confirmed top catalogue hero, not global footer. New static 862×1080 JPEG is the supplied 126,068-byte photo, with no EXIF metadata. Portrait is displayed without crop and apart from copy; home and shop use the same component.
+Evidence: Lint and typecheck pass; 67 Node tests pass, one optional database test skipped. Foundation validator passes; responsive browser checks cover 320/390/767/768/1024/1440px. Initial local bundled-browser run passed 320/767/1024; launcher crashed when reopening a context, so remaining widths require clean rerun and CI. No independent specialist approval claimed.
+Risks/limitations: Taller portrait increases mobile hero height intentionally to preserve the face and product. Local browser fallback font differs from production because remote Google Fonts was unavailable. No app/data/checkout/security configuration changes.
+Rollback: Revert this scoped image/layout/test change through the protected release process; no migration or data rollback is required.
+Next owner/action: Complete browser and independent automated gate verification on the PR, then protected dev-to-main release; confirm production alias.
