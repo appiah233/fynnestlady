@@ -210,3 +210,9 @@ Evidence: Lint and typecheck pass; 67 Node tests pass, one optional database tes
 Risks/limitations: Taller portrait increases mobile hero height intentionally to preserve the face and product. Local browser fallback font differs from production because remote Google Fonts was unavailable. No app/data/checkout/security configuration changes.
 Rollback: Revert this scoped image/layout/test change through the protected release process; no migration or data rollback is required.
 Next owner/action: Complete browser and independent automated gate verification on the PR, then protected dev-to-main release; confirm production alias.
+
+## 2026-12-23 — Dexta — Issue #120
+Scope: Owner requested immediate revert of #119. Restore the exact pre-change hero and corresponding test, retaining the mobile trust strip and all unrelated features.
+Evidence: Compared pre-change main 4dffa144 with #119; only five expected files changed. Production alias returned to READY deployment of 4dffa144; both / and /shop served the original hero and not Nova Gold; /api/health returned 200 with {"status":"ok"}.
+Risks/limitations: Vercel rollback may pause production auto-assignment; promote only the new verified reverted production commit to restore normal release behavior. Hosted signed-in acceptance remains separate. No database or migration changes.
+Next action: Protected development and release gate verification, then verify canonical production alias.

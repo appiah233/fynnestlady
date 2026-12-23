@@ -235,3 +235,15 @@ Dependencies: Current dev at 46bcfe1, existing image component, protected develo
 Conflicts checked: Open dependency PRs are unrelated; no direct push to protected branches.
 Design assessment: The portrait cannot be used as a full-width landscape crop without losing the bottle or face. Preserve its native aspect ratio, position copy separately, use existing neutral surface and CTAs, and test smallest viewport and the desktop breakpoint.
 Status: Implemented on an isolated branch; gate review and responsive checks in progress; no production change.
+
+## 2026-12-23 — Dexta — Issue #120
+Branch: fix/120-revert-nova-gold-hero
+Role: Implementation; protected bot review pending.
+Objective: Restore the pre-#119 hero as explicitly requested by the owner.
+Business outcome: Previous Home and Shop campaign and responsive layout restored.
+Scope: Restore exact previous image reference, hero component and browser test; remove the new portrait from the deployed tree.
+Non-goals: Admin, inbox, insights, catalogue storage, checkout, database, auth, global footer or security settings.
+Files expected: public/images/hero-nova-gold.jpg, src/components/shop/catalog-browser.tsx, tests/e2e/mobile-hero.spec.ts, coordination records.
+Dependencies: Current dev at 42f4905 and main at 5a93b31; protected CI and release gates.
+Conflicts checked: #119 only changed the hero, its test and these records.
+Status: Previous production deployment #111 restored and verified; source revert pending merge.
