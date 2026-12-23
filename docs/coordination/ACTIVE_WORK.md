@@ -222,3 +222,16 @@ Files expected: Contact and admin-inbox route/data modules; additive migration; 
 Dependencies: Clerk third-party auth and provisioned admin membership; separate hosted per-environment insert credential and configured Turnstile; DatabaseAgent/SecurityAgent/TestingAgent review.
 Conflicts checked: Started from clean dev at 3ecac3f after #67. The parallel rollback work changes bot deployment code, not message routes or policies.
 Status: Implementation and local verification; independent review pending.
+
+## 2026-12-23 — Dexta — Issue #117
+Branch: fix/117-nova-gold-shop-hero
+Role: Implementation; responsive design assessment before edit (independent gate review pending).
+Objective: Replace the top catalogue hero with the owner-supplied Nova Gold portrait while preserving existing navigation and copy.
+Business outcome: Show the real campaign photo and keep product and face readable on all devices, following the Building Memo.
+Scope: Catalogue hero on home and shop; static photo, responsive layout, focused browser regression.
+Non-goals: Global footer, catalogue records, product claims, payments, authentication, database, or deployment settings.
+Files expected: public/images/hero-nova-gold.jpg, src/components/shop/catalog-browser.tsx, tests/e2e/mobile-hero.spec.ts, coordination records.
+Dependencies: Current dev at 46bcfe1, existing image component, protected development and release gates.
+Conflicts checked: Open dependency PRs are unrelated; no direct push to protected branches.
+Design assessment: The portrait cannot be used as a full-width landscape crop without losing the bottle or face. Preserve its native aspect ratio, position copy separately, use existing neutral surface and CTAs, and test smallest viewport and the desktop breakpoint.
+Status: Implemented on an isolated branch; gate review and responsive checks in progress; no production change.
