@@ -270,3 +270,30 @@ Dependencies: Owner confirmed Fynnestlady as legal name and approved existing do
 Conflicts checked: Current dev c71e7c6; main/dev tree difference is the previously tested admin UI redesign. No shared logic changes.
 Rollback: Revert scoped page and footer link through the protected gates; no migration or provider changes.
 Status: Implemented and locally verified. Lint, typecheck, production build and 67 unit checks passed (1 opt-in skipped); all 5 public privacy browser/security checks passed, including keyboard navigation and 320/390/768/1440px reflow. Independent CI and live verification pending.
+
+## 2026-12-30 — Dexta — Issue #128 — Catalogue full-page editor
+Branch: feature/128-catalogue-full-page-editor
+Role: Implementation with pre-edit design assessment; protected independent design/testing review pending.
+Objective: Replace the cramped listing form modal with a spacious catalogue editing view, following the Building Memo.
+Business outcome: Admins can see, read and edit product details without a narrow nested scrollbar.
+Scope: ProductManager and dashboard navigation only; responsive layout, grouped fields, persistent save/cancel, focus and navigation protection, regression tests.
+Non-goals: Product content, API contracts, authentication, database/storage policy, checkout, payment, security protections or unrelated dashboard sections.
+Files expected: ProductManager, AdminDashboard, admin browser regression, coordination records.
+Design assessment: A dedicated catalogue view with a clear back action, wide desktop details/photography columns, full-width product information and tall text areas; collapse to readable single-column at smaller viewports; sticky action row stays available without trapping focus. Preserve native destructive confirmation, existing brand palette, field labels and validation. Explicit discard on workspace navigation protects unsaved edits.
+Dependencies: Current dev a570fbb; existing fixture API and production protected gates.
+Conflicts checked: Current open dependency PRs do not alter catalogue UI logic. No branch protection changes.
+Rollback: Revert the scoped UI/test commit; no data or schema rollback.
+Status: Implementation and local fixture tests in progress.
+Final scope amendment: Scoped CSS and the global BackToTop marker suppress only the overlapping floating button while the catalogue editor is open. The editor action bar uses equal-width mobile actions; storefront behavior is unchanged.
+Validation: Prior full 15-case local run passed (12 checked-in admin/editor browser tests plus two previews and a real isolated fixture create/edit/reload). Final build passed including lint/type checks; final seven-case browser rerun passed all four viewport sizes, both previews and the real fixture create/edit/reload. No production data written. Protected independent review and deployment pending.
+
+## 2026-12-30 — Dexta — Issue #130 — Protected release sequencing
+Branch: feature/130-protected-release-sequencing
+Role: Implementation; architecture/security and testing assessment; independent protected review pending.
+Objective: Resolve failed run #86 without bypassing production evidence, preserving Building Memo and ADR-014.
+Scope: Separate read-only dev baseline/PR creation from trusted exact-head production validation and guarded merge; bind the evidence manifest to its PR and run; require exact current production gate and independent approval in merge-main; feed existing accessibility test dependencies without production credentials.
+Non-goals: No direct main push, branch rule changes, bypass, credential expansion outside existing repo-scoped App, database migrations, checkout/payment/auth or unrelated application changes.
+Dependencies: Dev b0ccfdd (PR #129), current independent checks, GitHub App, protected production gate and owner review. Bot release is active; it failed closed on missing artifact before opening a PR.
+Conflicts checked: Open dependency PRs unrelated; latest dev tree exactly equals the tested catalogue editor tree. New release controller must itself pass independent dev and main review. Current main workflow can be manually dispatched from reviewed dev if old default-branch event wiring cannot trigger it; never submit a merge with missing gate or approval.
+Rollback: A protected revert of the workflow/controller patch; if a defect is suspected, stop promotion and report.
+Status: Implementation and regression testing underway.

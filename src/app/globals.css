@@ -475,3 +475,6 @@ dialog::backdrop {
   .home-campaign__copy h2 { font-size: 1.45rem; }
   .home-featured .ui-product-card__image { aspect-ratio: 4 / 5; }
 }
+
+/* The catalogue editor has its own persistent action bar. Avoid overlapping it. */
+body:has([data-catalogue-editor]) [data-back-to-top] { display: none; }

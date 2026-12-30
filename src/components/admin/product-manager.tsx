@@ -16,6 +16,7 @@ import { CATALOGUE_IMAGE_LIMIT } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   ExternalLink,
   ImagePlus,
@@ -230,12 +231,14 @@ interface ProductManagerProps {
   products: Product[];
   initialStockFilter?: "all" | "attention";
   onProductsChange: Dispatch<SetStateAction<Product[]>>;
+  onEditorStateChange?: (state: "closed" | "editing" | "busy") => void;
 }
 
 export function ProductManager({
   products,
   initialStockFilter = "all",
   onProductsChange,
+  onEditorStateChange,
 }: ProductManagerProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -246,6 +249,7 @@ export function ProductManager({
     text: string;
   } | null>(null);
 
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [formState, setFormState] = useState<ProductFormState>(createEmptyForm);
   const [formError, setFormError] = useState<string | null>(null);
@@ -260,18 +264,31 @@ export function ProductManager({
 
   const [updatingStockId, setUpdatingStockId] = useState<string | null>(null);
 
-  const formDialogRef = useRef<HTMLDialogElement>(null);
+  const editorTitleRef = useRef<HTMLHeadingElement>(null);
+  const editorErrorRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const addListingRef = useRef<HTMLButtonElement>(null);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const cleanForm = attachLightDismissFallback(formDialogRef.current);
-    const cleanDelete = attachLightDismissFallback(deleteDialogRef.current);
-    return () => {
-      cleanForm();
-      cleanDelete();
-    };
+    return attachLightDismissFallback(deleteDialogRef.current);
   }, []);
+
+  useEffect(() => {
+    if (isEditorOpen) {
+      editorTitleRef.current?.focus({ preventScroll: true });
+      editorTitleRef.current?.closest("section")?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else if (returnFocusRef.current) {
+      const previous = returnFocusRef.current;
+      (previous.isConnected && previous.getClientRects().length ? previous : addListingRef.current)?.focus();
+      returnFocusRef.current = null;
+    }
+  }, [isEditorOpen]);
+
+  useEffect(() => {
+    if (formError) editorErrorRef.current?.focus();
+  }, [formError]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -302,24 +319,31 @@ export function ProductManager({
     return Math.round(((compare - price) / compare) * 100);
   }, [formState.priceGhs, formState.compareAtPriceGhs]);
 
-  function openCreateDialog() {
+  function openCreateEditor(trigger: HTMLElement) {
+    returnFocusRef.current = trigger;
     setEditingProduct(null);
     setFormState(createEmptyForm());
     setFormError(null);
     setUploadError(null);
-    formDialogRef.current?.showModal();
+    setIsEditorOpen(true);
+    onEditorStateChange?.("editing");
   }
 
-  function openEditDialog(product: Product) {
+  function openEditEditor(product: Product, trigger: HTMLElement) {
+    returnFocusRef.current = trigger;
     setEditingProduct(product);
     setFormState(productToForm(product));
     setFormError(null);
     setUploadError(null);
-    formDialogRef.current?.showModal();
+    setIsEditorOpen(true);
+    onEditorStateChange?.("editing");
   }
 
-  function closeFormDialog() {
-    formDialogRef.current?.close();
+  function closeEditor() {
+    setIsEditorOpen(false);
+    setFormError(null);
+    setUploadError(null);
+    onEditorStateChange?.("closed");
   }
 
   function openDeleteDialog(product: Product) {
@@ -341,6 +365,7 @@ export function ProductManager({
   }
 
   async function uploadImageFile(file: File) {
+    if (isUploadingImage || isSaving) return;
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
       setUploadError("Please upload a JPEG, PNG, or WebP image.");
@@ -353,6 +378,7 @@ export function ProductManager({
     }
 
     setIsUploadingImage(true);
+    onEditorStateChange?.("busy");
     setUploadError(null);
 
     try {
@@ -391,6 +417,7 @@ export function ProductManager({
       );
     } finally {
       setIsUploadingImage(false);
+      onEditorStateChange?.("editing");
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
@@ -463,6 +490,7 @@ export function ProductManager({
 
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isSaving || isUploadingImage) return;
     setFormError(null);
 
     const trimmedName = formState.name.trim();
@@ -576,6 +604,7 @@ export function ProductManager({
     }
 
     setIsSaving(true);
+    onEditorStateChange?.("busy");
     setToast(null);
 
     try {
@@ -619,8 +648,9 @@ export function ProductManager({
         });
       }
 
-      closeFormDialog();
+      closeEditor();
     } catch (error) {
+      onEditorStateChange?.("editing");
       setFormError(
         error instanceof Error
           ? error.message
@@ -672,7 +702,8 @@ export function ProductManager({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
+      <div hidden={isEditorOpen} className={isEditorOpen ? "hidden" : "space-y-5"}>
       {/* Toolbar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
@@ -736,7 +767,8 @@ export function ProductManager({
 
         <button
           type="button"
-          onClick={openCreateDialog}
+          ref={addListingRef}
+          onClick={(event) => openCreateEditor(event.currentTarget)}
           className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#111111] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#7c184a]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -801,7 +833,7 @@ export function ProductManager({
             )}
             <button
               type="button"
-              onClick={openCreateDialog}
+              onClick={(event) => openCreateEditor(event.currentTarget)}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-semibold text-white hover:bg-[#7c184a]"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -952,7 +984,7 @@ export function ProductManager({
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => openEditDialog(product)}
+                            onClick={(event) => openEditEditor(product, event.currentTarget)}
                             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#dddddd] bg-white px-4 py-2 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111]"
                             aria-label={`Edit ${product.name}`}
                           >
@@ -1068,7 +1100,8 @@ export function ProductManager({
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => openEditDialog(product)}
+                        onClick={(event) => openEditEditor(product, event.currentTarget)}
+                        aria-label={`Edit ${product.name}`}
                         className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#dddddd] bg-white text-xs font-semibold text-[#111111] hover:border-[#111111]"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1077,6 +1110,7 @@ export function ProductManager({
                       <button
                         type="button"
                         onClick={() => openDeleteDialog(product)}
+                        aria-label={`Delete ${product.name}`}
                         className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#edc5cb] px-3 text-xs font-semibold text-[#a12535] hover:bg-[#fdf1f3]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1091,53 +1125,50 @@ export function ProductManager({
         </>
       )}
 
-      {/* Create / Edit Listing Modal (Native <dialog>) */}
-      <dialog
-        ref={formDialogRef}
-        aria-labelledby="product-dialog-title"
-        className="ui-dialog mx-auto my-auto max-w-2xl rounded-[14px] border border-[#eeeeee] bg-white p-0"
-        {...({ closedby: "any" } as Record<string, string>)}
-        onClose={() => {
-          if (formDialogRef.current) {
-            formDialogRef.current.returnValue = "";
-          }
-          setFormError(null);
-          setUploadError(null);
-        }}
-      >
-        <div className="flex items-center justify-between border-b border-[#eeeeee] px-6 py-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7c184a]">
-              {editingProduct ? "Edit Listing" : "New Catalogue Item"}
-            </p>
-            <h2
-              id="product-dialog-title"
-              className="mt-0.5 text-xl font-semibold text-[#111111]"
-            >
-              {editingProduct ? editingProduct.name : "Add New Listing"}
-            </h2>
-          </div>
+      </div>
+
+      {/* Full-page catalogue editor, within the admin workspace. */}
+      {isEditorOpen && (
+      <section aria-labelledby="product-editor-title" data-catalogue-editor className="min-w-0 scroll-mt-28">
+        <header className="mb-6 border-b border-[#e8e1e5] pb-5">
           <button
             type="button"
-            onClick={closeFormDialog}
-            aria-label="Close listing form"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#666666] hover:bg-[#f3f4f6] hover:text-[#111111]"
+            onClick={closeEditor}
+            disabled={isSaving || isUploadingImage}
+            className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[#7c184a] hover:bg-[#f8f0f5] disabled:opacity-50"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to catalogue
           </button>
-        </div>
+          <p className="text-xs font-bold uppercase tracking-[0.13em] text-[#7c184a]">
+            {editingProduct ? "Edit listing" : "New catalogue item"}
+          </p>
+          <h2 ref={editorTitleRef} tabIndex={-1} id="product-editor-title"
+            className="mt-1 scroll-mt-4 break-words text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl">
+            {editingProduct ? editingProduct.name : "Add New Listing"}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#695b65]">
+            Manage product details, pricing, stock, photography and verified product information in one workspace.
+          </p>
+        </header>
 
-        <form onSubmit={handleFormSubmit} className="space-y-5 p-6">
+        <form aria-labelledby="product-editor-title" onSubmit={handleFormSubmit} className="min-w-0 space-y-6 [&_input]:scroll-mb-32 [&_input]:scroll-mt-28 [&_select]:scroll-mb-32 [&_select]:scroll-mt-28 [&_textarea]:scroll-mb-32 [&_textarea]:scroll-mt-28">
           {formError ? (
             <div
+              ref={editorErrorRef}
+              tabIndex={-1}
               role="alert"
-              className="rounded-[10px] border border-[#edc5cb] bg-[#fdf1f3] px-4 py-3 text-sm text-[#a12535]"
+              className="scroll-mt-28 rounded-[10px] border border-[#edc5cb] bg-[#fdf1f3] px-4 py-3 text-sm text-[#a12535]"
             >
               {formError}
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <section aria-labelledby="listing-details-title" className="min-w-0 rounded-2xl border border-[#e8e1e5] bg-white p-4 sm:p-6">
+          <h3 id="listing-details-title" className="mb-1 text-lg font-semibold text-[#111111]">Listing details &amp; pricing</h3>
+          <p className="mb-5 text-sm text-[#695b65]">Name, category, prices in GHS and stock availability.</p>
+          <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
             <div className="ui-field sm:col-span-2">
               <label htmlFor="prod-name" className="ui-field__label">
                 Product Name *
@@ -1329,20 +1360,22 @@ export function ProductManager({
             </div>
           </div>
 
+          </section>
           {/* Real Product Image Uploader + Quick-Pick Gallery */}
-          <fieldset className="space-y-3 rounded-[12px] border border-[#eeeeee] bg-[#fafafa] p-4">
-            <legend className="px-1 text-sm font-semibold text-[#111111]">
-              Product Image &amp; Upload
-            </legend>
+          <section aria-labelledby="listing-photo-title" className="min-w-0 space-y-5 rounded-2xl border border-[#e8e1e5] bg-[#faf8fa] p-4 sm:p-6">
+            <div>
+              <h3 id="listing-photo-title" className="text-lg font-semibold text-[#111111]">Product photography</h3>
+              <p className="mt-1 text-sm text-[#695b65]">Preview, upload or select the listing image.</p>
+            </div>
 
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-4 items-start 2xl:flex-row 2xl:items-center">
               {/* Live Preview */}
-              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[10px] border border-[#dddddd] bg-white">
+              <div className="relative aspect-square w-full max-w-48 shrink-0 overflow-hidden rounded-xl border border-[#dddddd] bg-white 2xl:w-36">
                 <Image
                   src={formState.image || "/images/products/product-1.jpeg"}
                   alt="Selected product preview"
-                  width={96}
-                  height={96}
+                  width={192}
+                  height={192}
                   unoptimized
                   className="h-full w-full object-cover"
                 />
@@ -1356,7 +1389,7 @@ export function ProductManager({
                 }}
                 onDragLeave={() => setIsDraggingFile(false)}
                 onDrop={handleDrop}
-                className={`flex flex-1 flex-col items-center justify-center rounded-[10px] border-2 border-dashed p-4 text-center transition-colors ${
+                className={`flex w-full min-w-0 flex-1 flex-col items-center justify-center rounded-[10px] border-2 border-dashed p-4 text-center transition-colors ${
                   isDraggingFile
                     ? "border-[#7c184a] bg-[#fdf6f9]"
                     : "border-[#d4d4d4] bg-white"
@@ -1410,7 +1443,7 @@ export function ProductManager({
               <p className="mb-2 text-xs font-semibold text-[#666666]">
                 Or quick-pick an existing Fynnestlady image:
               </p>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+              <div className="grid grid-cols-4 gap-2">
                 {PRESET_IMAGES.map((img) => {
                   const selected = formState.image === img.src;
                   return (
@@ -1457,8 +1490,14 @@ export function ProductManager({
                 className="min-h-[44px] w-full rounded-[10px] border border-[#dddddd] bg-white px-3.5 text-sm text-[#111111]"
               />
             </div>
-          </fieldset>
+          </section>
+          </div>
 
+          <section aria-labelledby="listing-content-title" className="min-w-0 space-y-5 rounded-2xl border border-[#e8e1e5] bg-white p-4 sm:p-6">
+          <div>
+            <h3 id="listing-content-title" className="text-lg font-semibold text-[#111111]">Product information</h3>
+            <p className="mt-1 text-sm text-[#695b65]">Show customers the verified description, ingredients, benefits and usage guidance.</p>
+          </div>
           {/* Description */}
           <div className="ui-field">
             <label htmlFor="prod-description" className="ui-field__label">
@@ -1466,7 +1505,7 @@ export function ProductManager({
             </label>
             <textarea
               id="prod-description"
-              rows={3}
+              rows={6}
               value={formState.description}
               onChange={(e) =>
                 setFormState((prev) => ({
@@ -1482,7 +1521,7 @@ export function ProductManager({
           {/* Concerns */}
           <fieldset className="space-y-2">
             <legend className="ui-field__label">Skin Concerns</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {CONCERN_ENTRIES.map(([value, label]) => {
                 const checked = formState.concerns.includes(value);
                 return (
@@ -1515,7 +1554,7 @@ export function ProductManager({
               </label>
               <textarea
                 id="prod-benefits"
-                rows={3}
+                rows={6}
                 value={formState.benefitsText}
                 onChange={(e) =>
                   setFormState((prev) => ({
@@ -1534,7 +1573,7 @@ export function ProductManager({
               </label>
               <textarea
                 id="prod-how-to-use"
-                rows={3}
+                rows={6}
                 value={formState.howToUseText}
                 onChange={(e) =>
                   setFormState((prev) => ({
@@ -1552,9 +1591,9 @@ export function ProductManager({
             <label htmlFor="prod-ingredients" className="ui-field__label">
               Key Ingredients (comma-separated)
             </label>
-            <input
+            <textarea
               id="prod-ingredients"
-              type="text"
+              rows={3}
               value={formState.keyIngredientsText}
               onChange={(e) =>
                 setFormState((prev) => ({
@@ -1563,7 +1602,7 @@ export function ProductManager({
                 }))
               }
               placeholder="Kojic acid, Licorice, Honey, Vitamin E"
-              className="min-h-[44px] w-full rounded-[10px] border border-[#dddddd] bg-white px-3.5 text-sm text-[#111111]"
+              className="min-h-[88px] w-full rounded-[10px] border border-[#dddddd] bg-white p-3 text-sm text-[#111111]"
             />
           </div>
 
@@ -1574,7 +1613,7 @@ export function ProductManager({
               </label>
               <textarea
                 id="prod-warnings"
-                rows={2}
+                rows={5}
                 value={formState.warnings}
                 onChange={(e) =>
                   setFormState((prev) => ({
@@ -1590,9 +1629,9 @@ export function ProductManager({
               <label htmlFor="prod-delivery" className="ui-field__label">
                 Delivery Note
               </label>
-              <input
+              <textarea
                 id="prod-delivery"
-                type="text"
+                rows={5}
                 value={formState.delivery}
                 onChange={(e) =>
                   setFormState((prev) => ({
@@ -1600,17 +1639,20 @@ export function ProductManager({
                     delivery: e.target.value,
                   }))
                 }
-                className="min-h-[44px] w-full rounded-[10px] border border-[#dddddd] bg-white px-3.5 text-sm text-[#111111]"
+                className="w-full rounded-[10px] border border-[#dddddd] bg-white p-3 text-sm text-[#111111]"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#eeeeee] pt-4">
+          </section>
+
+          <div className="sticky bottom-0 z-10 grid grid-cols-2 items-center gap-2 rounded-xl border border-[#e8e1e5] bg-white p-3 shadow-md sm:flex sm:flex-wrap sm:justify-end sm:gap-3 sm:p-4">
+            <p className="col-span-2 text-xs text-[#695b65] sm:mr-auto">Listing changes apply when you save.</p>
             <button
               type="button"
-              onClick={closeFormDialog}
-              disabled={isSaving}
-              className="inline-flex min-h-[44px] items-center rounded-full border border-[#dddddd] bg-white px-5 text-sm font-semibold text-[#111111] hover:border-[#111111] disabled:opacity-50"
+              onClick={closeEditor}
+              disabled={isSaving || isUploadingImage}
+              className="inline-flex min-h-[44px] min-w-0 items-center justify-center rounded-full border border-[#dddddd] bg-white px-3 text-sm font-semibold text-[#111111] hover:border-[#111111] disabled:opacity-50 sm:px-5"
             >
               Cancel
             </button>
@@ -1618,7 +1660,7 @@ export function ProductManager({
               type="submit"
               disabled={isSaving || isUploadingImage}
               aria-busy={isSaving}
-              className="inline-flex min-h-[44px] items-center rounded-full bg-[#111111] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#7c184a] disabled:opacity-50"
+              className="inline-flex min-h-[44px] min-w-0 items-center justify-center rounded-full bg-[#7c184a] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#5e1238] disabled:opacity-50 sm:px-6"
             >
               {isSaving
                 ? "Saving..."
@@ -1628,7 +1670,8 @@ export function ProductManager({
             </button>
           </div>
         </form>
-      </dialog>
+      </section>
+      )}
 
       {/* Delete Confirmation Modal (Native <dialog>) */}
       <dialog

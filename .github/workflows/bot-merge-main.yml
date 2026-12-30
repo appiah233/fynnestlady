@@ -1,8 +1,10 @@
 name: Bot merge main
 on:
   workflow_run:
-    workflows: [FynnestladyPRBot]
+    workflows: [Production gate, FynnestladyPRBot]
     types: [completed]
+  pull_request_review:
+    types: [submitted]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -14,11 +16,11 @@ env:
   FYNNESTLADY_BOT_ENABLED: ${{ vars.FYNNESTLADY_BOT_ENABLED }}
   FYNNESTLADY_PRODUCTION_ENABLED: ${{ vars.FYNNESTLADY_PRODUCTION_ENABLED }}
 concurrency:
-  group: bot-merge-main-${{ github.event.workflow_run.head_sha || inputs.pr_number }}
+  group: bot-merge-main-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || inputs.pr_number }}
   cancel-in-progress: false
 jobs:
   merge:
-    if: ${{ vars.FYNNESTLADY_BOT_ENABLED == 'true' && vars.FYNNESTLADY_USE_GITHUB_APP == 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_branch == 'dev' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/pr-inspection.yml')) }}
+    if: ${{ vars.FYNNESTLADY_BOT_ENABLED == 'true' && vars.FYNNESTLADY_PRODUCTION_ENABLED == 'true' && vars.FYNNESTLADY_USE_GITHUB_APP == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_branch == 'dev' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.path == '.github/workflows/pr-inspection.yml' || github.event.workflow_run.path == '.github/workflows/production-gate.yml'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -36,7 +38,7 @@ jobs:
         id: pull
         env:
           GH_TOKEN: ${{ github.token }}
-          INPUT_PR: ${{ inputs.pr_number || github.event.workflow_run.pull_requests[0].number }}
+          INPUT_PR: ${{ inputs.pr_number || github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
           SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
@@ -68,5 +70,6 @@ jobs:
         if: ${{ steps.pull.outputs.skip != 'true' }}
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_ACTIONS_READ_TOKEN: ${{ github.token }}
           BOT_PR_NUMBER: ${{ steps.pull.outputs.number }}
         run: node scripts/bot.mjs merge-main
