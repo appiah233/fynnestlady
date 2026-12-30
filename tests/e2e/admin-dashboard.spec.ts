@@ -40,9 +40,10 @@ test("keyboard switches and focuses tabs; add listing remains reachable", async 
   await expect(catalogue).toBeFocused();
   await expect(catalogue).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Add New Listing" }).first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Add New Listing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add New Listing", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Back to catalogue" }).click();
+  await expect(page.getByRole("form", { name: "Add New Listing" })).toHaveCount(0);
   await catalogue.focus();
   await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "Shop insights" })).toBeFocused();
