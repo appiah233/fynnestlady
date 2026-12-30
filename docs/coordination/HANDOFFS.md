@@ -216,3 +216,10 @@ Scope: Owner requested immediate revert of #119. Restore the exact pre-change he
 Evidence: Compared pre-change main 4dffa144 with #119; only five expected files changed. Production alias returned to READY deployment of 4dffa144; both / and /shop served the original hero and not Nova Gold; /api/health returned 200 with {"status":"ok"}.
 Risks/limitations: Vercel rollback may pause production auto-assignment; promote only the new verified reverted production commit to restore normal release behavior. Hosted signed-in acceptance remains separate. No database or migration changes.
 Next action: Protected development and release gate verification, then verify canonical production alias.
+
+## 2026-12-30 — Dexta — Issue #125 privacy policy
+Branch: feature/125-privacy-policy
+Completed: Static /privacy route and accessible site-wide footer link. Confirmed legal name and owner-approved contact; no domain, data collection, secrets, payment, authorization or database changes.
+Evidence: npm run lint; npm run typecheck; npm test (67 passed, 1 opt-in skipped); npm run build (static /privacy, local existing Outfit font fixture); Playwright production-mode privacy.spec.ts (5 passed, 320/390/768/1440px, footer keyboard navigation, contact and Google links, no overflow, public HTTP 200 and security headers). A local Chromium single-process runner failure was resolved by using multi-process Chromium; no application/test weakening.
+Risks and blockers: Business street/postal address, operational retention/deletion schedule and daily analytics purge are not yet independently confirmed. Notice describes verified practices and retention criteria without inventing specifics. Google brand/domain ownership and Clerk provider credential verification remain separate tasks. This change alone does not make Google sign-in public or prove legal compliance.
+Next owner/action: Protected Engineering Bot review on dev; after green checks, owner-authorized dev-to-main release including #124 admin workspace if no additional changes enter dev. Verify live privacy URL and footer before entering branding URL. Keep checkout disabled.

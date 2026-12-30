@@ -228,16 +228,18 @@ function attachLightDismissFallback(dialog: HTMLDialogElement | null) {
 
 interface ProductManagerProps {
   products: Product[];
+  initialStockFilter?: "all" | "attention";
   onProductsChange: Dispatch<SetStateAction<Product[]>>;
 }
 
 export function ProductManager({
   products,
+  initialStockFilter = "all",
   onProductsChange,
 }: ProductManagerProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [stockFilter, setStockFilter] = useState("all");
+  const [stockFilter, setStockFilter] = useState<string>(initialStockFilter);
 
   const [toast, setToast] = useState<{
     tone: "success" | "error";
@@ -277,7 +279,7 @@ export function ProductManager({
       if (categoryFilter !== "all" && product.category !== categoryFilter) {
         return false;
       }
-      if (stockFilter !== "all" && product.stockStatus !== stockFilter) {
+      if (stockFilter === "attention" ? product.stockStatus === "in-stock" : stockFilter !== "all" && product.stockStatus !== stockFilter) {
         return false;
       }
       if (!q) return true;
@@ -722,6 +724,7 @@ export function ProductManager({
               className="min-h-[44px] w-full rounded-[10px] border border-[#dddddd] bg-white px-3 text-sm text-[#111111]"
             >
               <option value="all">All Stock Statuses</option>
+              <option value="attention">Needs attention</option>
               {STOCK_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}

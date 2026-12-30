@@ -247,3 +247,26 @@ Files expected: public/images/hero-nova-gold.jpg, src/components/shop/catalog-br
 Dependencies: Current dev at 42f4905 and main at 5a93b31; protected CI and release gates.
 Conflicts checked: #119 only changed the hero, its test and these records.
 Status: Previous production deployment #111 restored and verified; source revert pending merge.
+
+## 2026-12-30 — Dexta — Issue #123 — Admin command centre
+Branch: feature/123-admin-command-centre
+Role: Implementation with pre-edit design assessment; independent design and testing review pending.
+Objective: Turn Control House into an actionable, responsive shop-management dashboard following the Building Memo.
+Scope: Admin dashboard, insights presentation, direct stock/inbox filters, responsive regression; existing authorized operations only.
+Non-goals: Authentication, database, payment activation, customer tracking changes, storefront design, production deployment.
+Design assessment: Use the brand's burgundy and warm neutrals, clear sidebar/mobile sections, prominent daily operational metrics and direct action links. Preserve truthful unavailable/disabled states, opt-in analytics wording, keyboard tab focus, touch targets and responsive manager forms. No charts based on fabricated data.
+Dependencies: Existing admin role gate, managers, and aggregate reporting. Rollback: revert the isolated UI change; no migrations or configuration changes.
+Status: Local implementation complete. Unit suite 67 passed, 1 opt-in skipped; lint/typecheck and production build passed using the existing Outfit font from a local test fixture because Google Fonts was unreachable. Four viewport checks and keyboard/insights checks passed; hosted signed-in data and independent protected review remain pending.
+
+## 2026-12-30 — Dexta — Issue #125 — Privacy policy
+Branch: feature/125-privacy-policy
+Role: Implementation with pre-edit design/security assessment; protected independent review pending.
+Objective: Publish a readable, public privacy notice and footer link to support the existing account experience and Google OAuth brand verification, consistent with the Building Memo.
+Business outcome: Customers can understand data use, manage optional analytics and contact the shop about their rights.
+Scope: Static server-rendered privacy page, existing footer link and public browser regression.
+Non-goals: Change OAuth credentials/scopes, analytics collection or storage, domain configuration, payments, admin authorization, or migrations.
+Design assessment: Restrained berry/neutral palette, readable single-column text, semantic section headings, explicit contact links, no external scripts or new controls; check navigation and reflow at 320/390/1440px.
+Dependencies: Owner confirmed Fynnestlady as legal name and approved existing domain and publication through dev then main. Storefront contact routes and optional analytics control already exist. Physical address and exact operational retention schedule are not yet confirmed.
+Conflicts checked: Current dev c71e7c6; main/dev tree difference is the previously tested admin UI redesign. No shared logic changes.
+Rollback: Revert scoped page and footer link through the protected gates; no migration or provider changes.
+Status: Implemented and locally verified. Lint, typecheck, production build and 67 unit checks passed (1 opt-in skipped); all 5 public privacy browser/security checks passed, including keyboard navigation and 320/390/768/1440px reflow. Independent CI and live verification pending.
