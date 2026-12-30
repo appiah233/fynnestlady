@@ -141,6 +141,9 @@ jobs:
       - name: Assemble trusted evidence manifest
         env:
           BOT_REVIEW_DIR: ${{ github.workspace }}/reviews
+          BOT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          BOT_EVIDENCE_REPOSITORY: ${{ github.repository }}
+          BOT_EVIDENCE_RUN_ID: ${{ github.run_id }}
           BOT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BOT_ISSUE_NUMBER: ${{ steps.checks.outputs.issue_number }}
           BOT_ROLLBACK: Revert the squash commit only after verifying migration and external effects.

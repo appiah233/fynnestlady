@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-import { readFile, writeFile, appendFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, appendFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
-import { architectureViolations, branchForIssue, canMergeDev, canMergeMain, latestReviewStates, nextRetry, platformSafetyViolations, requiredReviews, validateEvidence } from './bot-core.mjs';
+import { architectureViolations, branchForIssue, canMergeDev, canMergeMain, independentReleaseApproval, isTrustedProductionRun, latestProductionGate, productionRunIdentity, releaseDescription, releasePreparation, releaseSourceIssue, latestReviewStates, nextRetry, platformSafetyViolations, requiredReviews, validateEvidence } from './bot-core.mjs';
 import { deploymentHostname, executeRollback, requireVerifiedPrior, selectRollbackCandidate, verifyDeploymentRecord, verifyMigrationCompatibility } from './rollback-core.mjs';
 
 const command = process.argv[2];
@@ -137,11 +138,13 @@ function prNumber(e) { return Number(process.env.BOT_PR_NUMBER || e.pull_request
  * @param {object} [options={}] - HTTP method, JSON body, and extra headers.
  * @returns {Promise<any>} Parsed JSON response.
  */
-async function api(path, { method = 'GET', body, headers = {} } = {}) {
-  assert(token, 'GITHUB_TOKEN is required for GitHub API access');
+async function api(path, { method = 'GET', body, headers = {}, readToken } = {}) {
+  assert(!readToken || method === 'GET', 'Read token cannot be used for mutations');
+  const apiToken = readToken || token;
+  assert(apiToken, 'GITHUB_TOKEN is required for GitHub API access');
   const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/${path.replace(/^\//, '')}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...headers },
+    headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 204) return {};
@@ -177,15 +180,47 @@ async function branch(name) { return api(`branches/${encodeURIComponent(name)}`)
  * @param {string} sha - Commit SHA.
  * @returns {Promise<Record<string, string>>} Check name to status/conclusion map.
  */
+async function checkRunsFor(sha) {
+  const runs = [];
+  for (let page = 1; ; page++) {
+    const checks = await api(`commits/${sha}/check-runs?filter=latest&per_page=100&page=${page}`, { readToken: process.env.BOT_ACTIONS_READ_TOKEN });
+    assert(Array.isArray(checks.check_runs), 'GitHub check-run response is invalid');
+    runs.push(...checks.check_runs);
+    if (checks.check_runs.length < 100) return runs;
+  }
+}
 async function checksFor(sha) {
-  const checks = await api(`commits/${sha}/check-runs?per_page=100`);
-  const sorted = (checks.check_runs || []).slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+  const sorted = (await checkRunsFor(sha)).sort((a, b) => (a.id || 0) - (b.id || 0));
   const res = {};
   for (const c of sorted) {
-    if (res[c.name] === 'success' && (c.conclusion === 'cancelled' || c.conclusion === 'skipped')) continue;
+    if (c.name !== 'production-gate' && res[c.name] === 'success' && (c.conclusion === 'cancelled' || c.conclusion === 'skipped')) continue;
     res[c.name] = c.conclusion || c.status;
   }
   return res;
+}
+async function verifyProductionGate(pr) {
+  const current = latestProductionGate(await checkRunsFor(pr.head.sha), { headSha: pr.head.sha, repository });
+  if (!current) return false;
+  const readToken = process.env.BOT_ACTIONS_READ_TOKEN;
+  const workflow = await api('actions/workflows/production-gate.yml', { readToken });
+  const run = await api(`actions/runs/${current.runId}`, { readToken });
+  const context = { ...current, pr, repository, workflowId: workflow.id };
+  if (!productionRunIdentity(run, context)) return false;
+  if (run.pull_requests?.length || current.check.pull_requests?.length) return isTrustedProductionRun(run, context);
+  // Download nothing until the run identity and successful check are verified.
+  const directory = await mkdtemp(join(tmpdir(), 'fynnestlady-production-receipt-'));
+  try {
+    const receiptName = `production-gate-receipt-${run.run_attempt}`;
+    // The helper named run() is shadowed by the workflow metadata above.
+    execFileSync('gh', ['run', 'download', String(run.id), '--repo', repository, '--name', receiptName, '--dir', directory],
+      { stdio: 'pipe', env: { ...process.env, GH_TOKEN: readToken || token } });
+    const receipt = JSON.parse(await readFile(join(directory, 'production-gate-receipt.json'), 'utf8'));
+    return isTrustedProductionRun(run, { ...context, receipt });
+  } catch {
+    return false;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 /**
  * Ensures `dev` branch exists and its required baseline checks are green.
@@ -454,6 +489,7 @@ async function mergeDev(e) {
  */
 async function mergeMain(e) {
   active();
+  production();
   const number = prNumber(e);
   assert(Number.isSafeInteger(number) && number > 0, 'PR number is required');
   let pr = await api(`pulls/${number}`);
@@ -466,15 +502,20 @@ async function mergeMain(e) {
     await new Promise(r => setTimeout(r, 3000));
     pr = await api(`pulls/${number}`);
   }
-  let checks = await checksFor(pr.head.sha);
-  for (let i = 0; i < 6 && checks['Bot final review'] !== 'success'; i++) {
+  const verifiedHead = pr.head.sha;
+  let checks = await checksFor(verifiedHead);
+  for (let i = 0; i < 6 && (checks['Bot final review'] !== 'success' || checks['production-gate'] !== 'success'); i++) {
     await new Promise(r => setTimeout(r, 5000));
-    checks = await checksFor(pr.head.sha);
+    checks = await checksFor(verifiedHead);
   }
+  pr = await api(`pulls/${number}`);
+  assert(pr.head.sha === verifiedHead, 'Release head changed during gate verification; run again');
   const rawReviews = await apiPages(`pulls/${number}/reviews`);
   const botLogin = `${process.env.FYNNESTLADY_APP_SLUG || 'fynnestlady-engineering-bot'}[bot]`;
   pr.reviews = latestReviewStates(rawReviews.filter(review => review.user?.login !== botLogin));
-  const verdict = canMergeMain({ pr, checks, killSwitch: !enabled });
+  const independentApproval = independentReleaseApproval(rawReviews, { headSha: verifiedHead, author: pr.user?.login, botLogin });
+  const productionGateVerified = checks['production-gate'] === 'success' && await verifyProductionGate(pr);
+  const verdict = canMergeMain({ pr, checks, killSwitch: !enabled, productionEnabled, repository, independentApproval, productionGateVerified });
   if (!verdict.ok) {
     await postPrActionReport(number, {
       actionKey: `merge-main-blocked:${pr.head.sha}`,
@@ -642,16 +683,43 @@ async function release(e) {
   active();
   const dev = await ensureHealthyDev();
   const main = await branch('main');
-  if (dev.commit.sha === main.commit.sha) { await output('release', 'none'); return; }
-  const pulls = await api('pulls?state=open&base=main&per_page=100');
-  let pr = pulls.find(p => p.head.ref === 'dev');
-  if (!pr) pr = await api('pulls', { method: 'POST', body: {
-    title: `Release dev ${dev.commit.sha.slice(0, 7)} to main`, head: 'dev', base: 'main', draft: true,
-    body: `## Change manifest\nDev SHA: ${dev.commit.sha}\nMain SHA: ${main.commit.sha}\n\n## Gates\nProduction gate, migration safety, security, accessibility, Playwright, preview, rollback and release review must pass before promotion.\n\n## Initial validation\nProduction promotion is disabled.\n`,
-  } });
+  const devSha = dev.commit.sha;
+  const mainSha = main.commit.sha;
+  const dryRun = process.env.BOT_DRY_RUN === 'true' || String(e.inputs?.dry_run) === 'true';
+  if (dryRun || !productionEnabled) {
+    await output('release', 'read-only');
+    await output('dev_sha', devSha);
+    return;
+  }
+  const [devCommit, mainCommit] = await Promise.all([api(`git/commits/${devSha}`), api(`git/commits/${mainSha}`)]);
+  const plan = releasePreparation({ productionEnabled, dryRun, preparedSha: process.env.BOT_PREPARED_DEV_SHA,
+    devSha, mainSha, devTree: devCommit.tree?.sha, mainTree: mainCommit.tree?.sha });
+  assert(plan.action !== 'blocked', plan.reason);
+  if (plan.action !== 'prepare') { await output('release', plan.action); return; }
+  const source = releaseSourceIssue(await apiPages(`commits/${devSha}/pulls`), { devSha, repository });
+  assert(source, 'Exact dev head must be traceable to a merged dev PR and linked issue');
+  const issue = await api(`issues/${source.issue}`);
+  assert(issue.number === source.issue && !issue.pull_request, 'Release source must reference a real issue');
+  const body = releaseDescription({ devSha, mainSha, ...source });
+  const title = `Release dev ${devSha.slice(0, 7)} to main`;
+  const pulls = await apiPages('pulls?state=open&base=main');
+  let pr = pulls.find(p => p.head?.ref === 'dev' && p.head?.repo?.full_name === repository && p.base?.repo?.full_name === repository);
+  assert((await branch('dev')).commit.sha === devSha && (await branch('main')).commit.sha === mainSha,
+    'Dev or main changed during release preparation; run again');
+  if (pr) {
+    assert(pr.head.sha === devSha, 'Existing release PR does not point to the prepared dev head');
+    const botLogin = `${process.env.FYNNESTLADY_APP_SLUG || 'fynnestlady-engineering-bot'}[bot]`;
+    if (pr.user?.login === botLogin && (pr.body !== body || pr.title !== title)) {
+      pr = await api(`pulls/${pr.number}`, { method: 'PATCH', body: { title, body } });
+    }
+  } else {
+    pr = await api('pulls', { method: 'POST', body: { title, head: 'dev', base: 'main', draft: true, body } });
+  }
+  assert(pr.head?.sha === devSha && pr.head?.repo?.full_name === repository && pr.base?.ref === 'main' &&
+    pr.base?.repo?.full_name === repository, 'Release PR does not match the prepared commit/repository');
   await output('release_pr', pr.number);
-  if (e.inputs?.dry_run === 'true' || !productionEnabled) return;
-  throw new Error('Automatic main merge requires independent production gate evidence and deployment configuration');
+  await output('release', 'awaiting-production-gate-and-independent-review');
+  // Opening a reviewable PR is the only mutation in release preparation.
 }
 /**
  * Runs all production promotion gates when production mode is enabled.

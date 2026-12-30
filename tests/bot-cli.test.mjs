@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -130,5 +130,53 @@ test('security gate blocks synthetic credentials without printing their values',
     }
   } finally {
     removeFixture(candidate);
+  }
+});
+
+test('release workflow prepares a PR before evidence gates, and dry-run cannot mint a write token', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/bot-release.yml'), 'utf8');
+  const prepare = workflow.slice(workflow.indexOf('  prepare:'), workflow.indexOf('  open-release:'));
+  const open = workflow.slice(workflow.indexOf('  open-release:'));
+  assert.match(prepare, /bot\.mjs dev-health/);
+  assert.doesNotMatch(prepare, /bot\.mjs production-gate|create-github-app-token/);
+  assert.match(open, /needs: prepare/);
+  assert.match(open, /inputs\.dry_run != true/);
+  assert.match(open, /FYNNESTLADY_PRODUCTION_ENABLED == 'true'/);
+  assert.match(open, /needs\.prepare\.outputs\.dev_sha/);
+  assert.match(open, /bot\.mjs release/);
+  assert.doesNotMatch(open, /bot\.mjs merge-main/);
+});
+
+test('production workflow evidence verifier rejects stale or mismatched PR, issue, repo, base and run', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/production-gate.yml'), 'utf8');
+  const verification = workflow.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n {10}NODE/);
+  assert.ok(verification, 'workflow must contain the independent identity verifier');
+  const code = verification[1].replace(/^ {10}/gm, '');
+  assert.ok(workflow.indexOf('Download trusted evidence') < workflow.indexOf('Verify evidence binds'));
+  assert.ok(workflow.indexOf('Verify evidence binds') < workflow.indexOf('bot.mjs production-gate'));
+  assert.ok(workflow.indexOf('bot.mjs production-gate') < workflow.indexOf('Publish successful gate receipt'));
+  const directory = mkdtempSync(join(tmpdir(), 'fynnestlady-bot-release-'));
+  try {
+    const headSha = 'a'.repeat(40);
+    const repository = 'appiah233/fynnestlady';
+    const path = join(directory, 'evidence.json');
+    const evidence = { headSha, issue: 130, source: { repository, baseRef: 'main', pullRequest: 132, runId: 123 } };
+    const runVerifier = value => {
+      writeFileSync(path, JSON.stringify(value));
+      return spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: root, encoding: 'utf8',
+        env: { ...process.env, BOT_EVIDENCE_PATH: path, BOT_HEAD_SHA: headSha, GITHUB_REPOSITORY: repository,
+          BOT_PR_NUMBER: '132', BOT_ISSUE_NUMBER: '130', BOT_EVIDENCE_RUN_ID: '123' } });
+    };
+    const valid = runVerifier(evidence);
+    assert.equal(valid.status, 0, valid.stderr);
+    for (const invalid of [{ ...evidence, issue: 131 }, { ...evidence, headSha: 'b'.repeat(40) }, { ...evidence, source: undefined },
+      ...[{ repository: 'other/repo' }, { baseRef: 'dev' }, { pullRequest: 131 }, { runId: 122 }]
+        .map(change => ({ ...evidence, source: { ...evidence.source, ...change } }))]) {
+      const result = runVerifier(invalid);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /Trusted evidence does not match/);
+    }
+  } finally {
+    removeFixture(directory);
   }
 });

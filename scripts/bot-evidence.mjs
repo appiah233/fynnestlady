@@ -46,8 +46,22 @@ try {
     if (value.status !== 'pass') throw new Error(`${role} blocked: ${value.findings.join('; ')}`);
     reviews[role] = { status: 'pass', headSha: value.headSha, findings: value.findings, evidence: value.evidence, reviewType: value.reviewType || 'legacy' };
   }
+  const sourceFields = [process.env.BOT_PR_NUMBER, process.env.BOT_EVIDENCE_REPOSITORY, process.env.BOT_EVIDENCE_RUN_ID];
+  let source;
+  if (sourceFields.some(Boolean)) {
+    const pullRequest = Number(required(sourceFields[0], 'BOT_PR_NUMBER'));
+    const repository = required(sourceFields[1], 'BOT_EVIDENCE_REPOSITORY');
+    const runId = Number(required(sourceFields[2], 'BOT_EVIDENCE_RUN_ID'));
+    const baseRef = required(process.env.BOT_BASE_REF, 'BOT_BASE_REF');
+    if (!Number.isSafeInteger(pullRequest) || pullRequest < 1 || !Number.isSafeInteger(runId) || runId < 1 ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || !['dev', 'main'].includes(baseRef)) {
+      throw new Error('Invalid trusted evidence source identity');
+    }
+    source = { pullRequest, repository, runId, baseRef };
+  }
   const manifest = {
     headSha,
+    ...(source ? { source } : {}),
     issue,
     roles: reviews,
     architecture: reviews.ArchitectAgent,
