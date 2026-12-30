@@ -48,6 +48,7 @@ export function AdminDashboard({
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>("all");
+  const [catalogueEditorState, setCatalogueEditorState] = useState<"closed" | "editing" | "busy">("closed");
   const tabs = useRef<Partial<Record<AdminTab, HTMLButtonElement | null>>>({});
   const titleRef = useRef<HTMLHeadingElement>(null);
   const catalogueUnavailable = initialProducts === null;
@@ -62,10 +63,16 @@ export function AdminDashboard({
   const current = sections.find(s => s.id === activeTab)!;
 
   function navigate(tab: AdminTab, filter: StockFilter | InboxFilter = "all", focusTitle = false) {
+    if (activeTab === "products" && catalogueEditorState !== "closed") {
+      if (tab === "products" || catalogueEditorState === "busy") return false;
+      if (!window.confirm("Leave the listing editor? Unsaved changes will be discarded.")) return false;
+      setCatalogueEditorState("closed");
+    }
     setStockFilter(filter === "attention" ? "attention" : "all");
     setInboxFilter(filter === "unread" ? "unread" : "all");
     setActiveTab(tab);
     if (focusTitle) requestAnimationFrame(() => titleRef.current?.focus());
+    return true;
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, tab: AdminTab) {
@@ -81,8 +88,7 @@ export function AdminDashboard({
       default: return;
     }
     event.preventDefault();
-    navigate(next);
-    tabs.current[next]?.focus();
+    if (navigate(next)) tabs.current[next]?.focus();
   }
 
   const metrics = [
@@ -181,7 +187,7 @@ export function AdminDashboard({
               <ShopInsightsPanel insights={insights} />
             </>}
             {activeTab === "products" && <section className="min-w-0 rounded-2xl border border-[#e8e1e5] bg-white p-3 shadow-sm sm:p-5">
-              {catalogueUnavailable ? <p role="status" className="rounded-xl border border-[#eee7eb] p-5 text-sm text-[#695b65]">Catalogue storage is unavailable. No products can be edited or uploaded right now.</p> : <ProductManager key={stockFilter} initialStockFilter={stockFilter} products={products} onProductsChange={setProducts} />}
+              {catalogueUnavailable ? <p role="status" className="rounded-xl border border-[#eee7eb] p-5 text-sm text-[#695b65]">Catalogue storage is unavailable. No products can be edited or uploaded right now.</p> : <ProductManager key={stockFilter} initialStockFilter={stockFilter} products={products} onProductsChange={setProducts} onEditorStateChange={setCatalogueEditorState} />}
             </section>}
             {activeTab === "discounts" && <section className="min-w-0 rounded-2xl border border-[#e8e1e5] bg-white p-3 shadow-sm sm:p-5"><DiscountManager discounts={discounts} onDiscountsChange={setDiscounts} products={products} onProductsChange={setProducts} /></section>}
             {activeTab === "messages" && <section className="min-w-0 rounded-2xl border border-[#e8e1e5] bg-white p-3 shadow-sm sm:p-5"><MessageManager key={inboxFilter} initialStatusFilter={inboxFilter} messages={messages} unavailable={inboxUnavailable} onMessagesChange={setMessages} /></section>}
