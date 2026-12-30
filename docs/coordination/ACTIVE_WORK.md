@@ -247,3 +247,13 @@ Files expected: public/images/hero-nova-gold.jpg, src/components/shop/catalog-br
 Dependencies: Current dev at 42f4905 and main at 5a93b31; protected CI and release gates.
 Conflicts checked: #119 only changed the hero, its test and these records.
 Status: Previous production deployment #111 restored and verified; source revert pending merge.
+
+## 2026-12-30 — Dexta — Issue #123 — Admin command centre
+Branch: feature/123-admin-command-centre
+Role: Implementation with pre-edit design assessment; independent design and testing review pending.
+Objective: Turn Control House into an actionable, responsive shop-management dashboard following the Building Memo.
+Scope: Admin dashboard, insights presentation, direct stock/inbox filters, responsive regression; existing authorized operations only.
+Non-goals: Authentication, database, payment activation, customer tracking changes, storefront design, production deployment.
+Design assessment: Use the brand's burgundy and warm neutrals, clear sidebar/mobile sections, prominent daily operational metrics and direct action links. Preserve truthful unavailable/disabled states, opt-in analytics wording, keyboard tab focus, touch targets and responsive manager forms. No charts based on fabricated data.
+Dependencies: Existing admin role gate, managers, and aggregate reporting. Rollback: revert the isolated UI change; no migrations or configuration changes.
+Status: Local implementation complete. Unit suite 67 passed, 1 opt-in skipped; lint/typecheck and production build passed using the existing Outfit font from a local test fixture because Google Fonts was unreachable. Four viewport checks and keyboard/insights checks passed; hosted signed-in data and independent protected review remain pending.
