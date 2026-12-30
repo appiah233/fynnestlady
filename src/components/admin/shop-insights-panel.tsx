@@ -12,7 +12,7 @@ function Breakdown({ rows, title, names, state }: {
 }) {
   const peak = Math.max(1, ...(rows ?? []).map((r) => r.visits));
   return (
-    <div className="min-w-0 rounded-xl border border-[#eeeeee] bg-white p-4">
+    <div className="min-w-0 rounded-xl border border-[#e8e1e5] bg-[#faf8fa] p-4">
       <h3 className="text-sm font-semibold text-[#111111]">{title}</h3>
       {state !== "ready" ? <p className="mt-2 text-sm text-[#555555]">{state === "off" ? "Tracking is off." : "Couldn’t load traffic data."}</p>
         : !rows?.length ? <p className="mt-2 text-sm text-[#555555]">No opted-in visits recorded yet.</p>
@@ -46,9 +46,9 @@ export function ShopInsightsPanel({ insights }: { insights: ShopInsights }) {
     { icon: Wallet, title: "Verified sales", value: salesReady ? gh.format(sales.grossMinor / 100) : "—", note: salesReady ? `${count.format(sales.orders)} paid orders · gross · last 7 days` : sales.state === "off" ? "Payment reporting is off. No live checkout." : "Sales data is unavailable." },
   ];
   return (
-    <section aria-labelledby="shop-insights" className="space-y-4 rounded-[14px] border border-[#eeeeee] bg-[#fffafc] p-4 sm:p-6">
+    <section aria-labelledby="shop-insights" className="space-y-4 rounded-2xl border border-[#e8e1e5] bg-white p-4 shadow-sm sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ef] text-[#7c184a]"><Globe2 className="h-5 w-5" aria-hidden="true" /></span>
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ef] text-[#7c184a]"><Globe2 className="h-5 w-5" aria-hidden="true" /></span>
         <div className="min-w-0">
           <h2 id="shop-insights" className="text-lg font-semibold tracking-tight text-[#111111]">Shop insights</h2>
           <p className="text-sm text-[#555555]">Private overview. Traffic counts opted-in browsers, not individual people.</p>
@@ -56,10 +56,10 @@ export function ShopInsightsPanel({ insights }: { insights: ShopInsights }) {
       </div>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cards.map(({ icon: Icon, title, value, note }) => (
-          <div key={title} className="min-w-0 rounded-xl border border-[#eeeeee] bg-white p-4">
+          <div key={title} className="min-w-0 rounded-xl border border-[#e8e1e5] bg-[#faf8fa] p-4">
             <dt className="flex items-center gap-2 text-sm font-semibold"><Icon className="h-4 w-4 text-[#7c184a]" aria-hidden="true" />{title}</dt>
             <dd>
-              <p className="mt-2 break-words text-2xl font-semibold tabular-nums text-[#111111]">{value}</p>
+              <p className="mt-2 break-words text-3xl font-semibold tracking-tight tabular-nums text-[#111111]">{value}</p>
               <p className="mt-1 text-sm text-[#555555]">{note}</p>
             </dd>
           </div>

@@ -106,21 +106,22 @@ function attachLightDismissFallback(dialog: HTMLDialogElement | null) {
 interface MessageManagerProps {
   messages: CustomerMessage[];
   unavailable: boolean;
+  initialStatusFilter?: FilterValue;
   onMessagesChange: Dispatch<SetStateAction<CustomerMessage[]>>;
 }
 
 export function MessageManager({
   messages,
   unavailable,
+  initialStatusFilter = "all",
   onMessagesChange,
 }: MessageManagerProps) {
-  const [statusFilter, setStatusFilter] = useState<FilterValue>("all");
+  const [statusFilter, setStatusFilter] = useState<FilterValue>(initialStatusFilter);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(
-    messages[0]?.id ?? null,
-  );
+  const firstMessage = messages.find(m => initialStatusFilter === "all" || m.status === initialStatusFilter);
+  const [selectedId, setSelectedId] = useState<string | null>(firstMessage?.id ?? null);
   const [notesDraft, setNotesDraft] = useState<string>(
-    messages[0]?.adminNotes ?? "",
+    firstMessage?.adminNotes ?? "",
   );
 
   const [isUpdating, setIsUpdating] = useState(false);
