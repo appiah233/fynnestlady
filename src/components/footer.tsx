@@ -219,6 +219,12 @@ export function Footer() {
           >
             <Logo width={44} height={44} />
           </Link>
+          <Link
+            href="/privacy"
+            className="inline-flex min-h-11 items-center text-[13px] font-medium text-white/80 underline underline-offset-4 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            Privacy Policy
+          </Link>
           <p className="m-0 text-[12px] text-white/65">
             &copy; {new Date().getFullYear()} Fynnestlady Skincare. You&rsquo;re
             the Fynnest&hellip;Be it.
