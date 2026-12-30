@@ -303,15 +303,25 @@ export function nextRetry(attempts = [], signature) {
  * @param {object} [params={}] - Merge evaluation parameters.
  * @returns {{ok: boolean, reasons: string[]}} Merge eligibility verdict.
  */
-export function canMergeMain({ pr, checks = {}, killSwitch = false } = {}) {
+export function canMergeMain({
+  pr, checks = {}, killSwitch = false, productionEnabled = false,
+  repository, independentApproval = false, productionGateVerified = false,
+} = {}) {
   const reasons = [];
   if (killSwitch) reasons.push('Kill switch enabled');
+  if (!productionEnabled) reasons.push('Production promotion is disabled');
   if (pr?.base?.ref !== 'main') reasons.push('Only PRs targeting main can use merge-main');
   if (pr?.head?.ref !== 'dev') reasons.push('Only dev -> main release PRs can auto-merge to main');
+  if (!repository || pr?.head?.repo?.full_name !== repository || pr?.base?.repo?.full_name !== repository) {
+    reasons.push('Release must originate from the same repository');
+  }
   if (!pr?.number || pr?.draft || pr?.state !== 'open') reasons.push('PR must be open and ready');
   for (const check of REQUIRED_CHECKS) if (checks[check] !== 'success') reasons.push(`${check} is not successful`);
+  if (checks['production-gate'] !== 'success' || !productionGateVerified) reasons.push('Exact-head trusted production gate is not successful');
   if (checks['Bot final review'] !== 'success') reasons.push('Bot final review is not successful');
   reasons.push(...failingChecks(checks));
+  if (pr?.requested_reviewers?.length || pr?.requested_teams?.length) reasons.push('Review requests remain');
+  if (!independentApproval) reasons.push('Independent approval of the exact release head is required');
   if (Array.isArray(pr?.reviews) && pr.reviews.some(r => r?.state === 'CHANGES_REQUESTED')) {
     reasons.push('Changes requested in review');
   }
@@ -321,6 +331,92 @@ export function canMergeMain({ pr, checks = {}, killSwitch = false } = {}) {
     reasons.push(`PR merge state is ${mergeState || 'unknown'}`);
   }
   return { ok: reasons.length === 0, reasons };
+}
+
+/** Only a latest decisive, independent review on the exact release head counts. */
+export function independentReleaseApproval(reviews, { headSha, author, botLogin }) {
+  if (!headSha || !author || !botLogin) return false;
+  const latest = new Map();
+  for (const review of [...(reviews || [])].sort((a, b) =>
+    String(a?.submitted_at ?? '').localeCompare(String(b?.submitted_at ?? '')) || (a?.id ?? 0) - (b?.id ?? 0))) {
+    const login = review?.user?.login;
+    if (!login || login === author || login === botLogin || /\[bot\]$/.test(login) || review?.user?.type === 'Bot') continue;
+    if (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) latest.set(login, review);
+  }
+  return [...latest.values()].some(review => review.state === 'APPROVED' && review.commit_id === headSha);
+}
+
+/** Strict latest gate selection: never inherit an older success after a skip/cancellation. */
+export function latestProductionGate(checkRuns = [], { headSha, repository } = {}) {
+  const latest = checkRuns.filter(check => check.name === 'production-gate').sort((a, b) => b.id - a.id)[0];
+  if (!latest || latest.head_sha !== headSha || latest.app?.slug !== 'github-actions' ||
+      latest.status !== 'completed' || latest.conclusion !== 'success') return null;
+  const prefix = `https://github.com/${repository}/actions/runs/`;
+  if (typeof latest.details_url !== 'string' || !latest.details_url.startsWith(prefix)) return null;
+  const match = /^(\d+)\/job\/(\d+)$/.exec(latest.details_url.slice(prefix.length));
+  if (!match || Number(match[2]) !== latest.id) return null;
+  return { check: latest, runId: Number(match[1]) };
+}
+
+/** Verify the successful check belongs to the actual trusted workflow and eligible release PR. */
+export function productionRunIdentity(run, { check, runId, pr, repository, workflowId }) {
+  if (!run || !check || !Number.isSafeInteger(runId) || !Number.isSafeInteger(workflowId)) return false;
+  return run.id === runId && run.workflow_id === workflowId &&
+    run.path === '.github/workflows/production-gate.yml' && run.event === 'pull_request' &&
+    run.head_sha === pr?.head?.sha && run.head_branch === 'dev' &&
+    run.head_repository?.full_name === repository && run.status === 'completed' && run.conclusion === 'success' &&
+    check.head_sha === pr?.head?.sha && check.status === 'completed' && check.conclusion === 'success' &&
+    Number.isFinite(Date.parse(pr?.created_at)) && Date.parse(run.created_at) >= Date.parse(pr.created_at);
+}
+export function isTrustedProductionRun(run, context) {
+  if (!productionRunIdentity(run, context)) return false;
+  const { check, pr, repository, receipt } = context;
+  const associations = [...(run.pull_requests || []), ...(check.pull_requests || [])];
+  if (associations.length) return associations.every(value => value.number === pr.number);
+  // GitHub can omit PR associations for a run. Accept only a receipt from
+  // this already-verified workflow run and attempt, not candidate files.
+  return receipt?.repository === repository && receipt?.pullRequest === pr.number &&
+    receipt?.headSha === pr.head.sha && receipt?.gateRunId === run.id &&
+    Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 && receipt?.gateRunAttempt === run.run_attempt &&
+    Number.isSafeInteger(receipt?.evidenceRunId) && receipt.evidenceRunId > 0 &&
+    Number.isSafeInteger(receipt?.issue) && receipt.issue > 0 && receipt?.status === 'passed';
+}
+
+/** Resolve the real issue from the merged, repository-local dev PR for the exact commit. */
+export function releaseSourceIssue(pulls, { devSha, repository }) {
+  const matches = (pulls || []).filter(pr => pr.merge_commit_sha === devSha && pr.merged_at &&
+    pr.base?.ref === 'dev' && pr.base?.repo?.full_name === repository);
+  if (matches.length !== 1) return null;
+  const match = /(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|issue)\s+#(\d+)/i.exec(matches[0].body || '');
+  const issue = Number(match?.[1]);
+  if (!Number.isSafeInteger(issue) || issue < 1) return null;
+  return { issue, sourcePr: matches[0].number };
+}
+
+/** Preparation must never write when disabled, dry-run, stale, or already released. */
+export function releasePreparation({ productionEnabled, dryRun, preparedSha, devSha, mainSha, devTree, mainTree }) {
+  if (dryRun || !productionEnabled) return { action: 'read-only' };
+  if (!/^[0-9a-f]{40}$/.test(devSha || '') || preparedSha !== devSha) return { action: 'blocked', reason: 'Prepared dev SHA is missing or stale' };
+  if (!/^[0-9a-f]{40}$/.test(mainSha || '') || !/^[0-9a-f]{40}$/.test(devTree || '') || !/^[0-9a-f]{40}$/.test(mainTree || '')) {
+    return { action: 'blocked', reason: 'Cannot verify both release trees' };
+  }
+  if (devSha === mainSha || devTree === mainTree) return { action: 'none' };
+  return { action: 'prepare' };
+}
+
+/** Construct the auditable review packet; it grants no permission to merge. */
+export function releaseDescription({ devSha, mainSha, issue, sourcePr }) {
+  return [
+    `Refs #${issue}`, '',
+    '# Problem', 'Promote the reviewed integration changes through the protected production release process.',
+    '# Business value', 'Deliver reviewed shop improvements with traceable checks and safe release boundaries.',
+    '# Scope', `Reviewed dev branch \`${devSha}\` into main \`${mainSha}\`. Latest dev integration PR #${sourcePr}. Review the complete diff, application changes, API routes, migrations, GitHub Actions workflows, configuration and catalogue UI where present.`,
+    '# Non-goals', 'No direct production push, bypass of approval or CI gates, or unverified live payment/data mutation.',
+    '# Security impact', 'Production gate, trusted exact-head evidence, security, migration safety, accessibility, independent approval and branch protection must pass before any merge. No production credentials in candidate code.',
+    '# Tests added', 'Independent release-head CI/evidence must pass; review the linked check runs. Dev baseline passed before opening this review packet.',
+    '# Rollback', 'Verify deployment identity, migration compatibility and the approved prior healthy deployment before any rollback.',
+    '# Coordination entry', `Latest merged dev source PR #${sourcePr}; Refs #${issue}. The release PR itself authorizes nothing until reviewed.`,
+  ].join('\n');
 }
 
 function extractMarkdownSection(body, heading) {

@@ -41,23 +41,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$BOT_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$BOT_PR_NUMBER")"
           base="$(jq -r '.base.ref' <<< "$pr")"
           head_ref="$(jq -r '.head.ref' <<< "$pr")"
           head_repo="$(jq -r '.head.repo.full_name' <<< "$pr")"
+          base_repo="$(jq -r '.base.repo.full_name' <<< "$pr")"
+          created="$(jq -r '.created_at' <<< "$pr")"
+          test "$(jq -r '.state' <<< "$pr")" = open
+          test "$(jq -r '.draft' <<< "$pr")" = false
+          test "$base_repo" = "$GITHUB_REPOSITORY"
           sha="$(jq -r '.head.sha' <<< "$pr")"
-          test "$base" = main && test "$head_ref" = dev && test "$head_repo" = "$GITHUB_REPOSITORY"
+          test "$base" = main
+          test "$head_ref" = dev
+          test "$head_repo" = "$GITHUB_REPOSITORY"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           body="$(jq -r '.body // ""' <<< "$pr")"
           shopt -s nocasematch
-          [[ "$body" =~ (refs?|close[sd]?|fix(e[sd])?|resolve[sd]?|issue)[[:space:]]+#[0-9]+ ]] || {
+          [[ "$body" =~ (refs?|close[sd]?|fix(e[sd])?|resolve[sd]?|issue)[[:space:]]+#([0-9]+) ]] || {
             echo '::error::Release PR must reference an issue before evidence can be accepted.'
             exit 1
           }
+          issue="${BASH_REMATCH[3]:-}"
+          [[ "$issue" =~ ^[0-9]+$ ]]
           deadline=$((SECONDS + 900))
           while true; do
-            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/evidence-publisher.yml/runs?head_sha=$sha&event=pull_request&per_page=100" \
-              --jq ".workflow_runs | map(select(any(.pull_requests[]?; .number == $BOT_PR_NUMBER))) | sort_by(.id) | last | {id, status, conclusion}")"
+            # GitHub may omit pull_requests associations. Only consider the exact
+            # same-repository dev head and trusted evidence workflow after this PR
+            # opened; an explicit association must match. The downloaded manifest
+            # must independently bind the PR, run, issue, base and SHA below.
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/evidence-publisher.yml/runs?head_sha=$sha&event=pull_request&per_page=100")"
+            run="$(jq -c --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" --arg created "$created" --argjson pr "$BOT_PR_NUMBER" '
+              [.workflow_runs[] | select(.head_sha == $sha and .head_branch == "dev" and .head_repository.full_name == $repo
+                and .event == "pull_request" and .path == ".github/workflows/evidence-publisher.yml" and .created_at >= $created
+                and (((.pull_requests // []) | length) == 0 or any(.pull_requests[]?; .number == $pr)))]
+                | sort_by(.id) | last // {}' <<< "$runs")"
             run_id="$(jq -r '.id // empty' <<< "$run")"
             status="$(jq -r '.status // empty' <<< "$run")"
             conclusion="$(jq -r '.conclusion // empty' <<< "$run")"
@@ -70,6 +88,7 @@ jobs:
           done
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "issue=$issue" >> "$GITHUB_OUTPUT"
       - name: Check out candidate release branch as data
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -84,24 +103,76 @@ jobs:
           path: evidence
           run-id: ${{ steps.release.outputs.run_id }}
           github-token: ${{ github.token }}
-      - name: Verify evidence head
+      - name: Verify evidence binds the exact release PR and run
         env:
           BOT_HEAD_SHA: ${{ steps.release.outputs.sha }}
           BOT_EVIDENCE_PATH: ${{ github.workspace }}/evidence/bot-evidence.json
-        run: node -e "const e=require(process.env.BOT_EVIDENCE_PATH);if(e.headSha!==process.env.BOT_HEAD_SHA)process.exit(1)"
+          BOT_PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          BOT_EVIDENCE_RUN_ID: ${{ steps.release.outputs.run_id }}
+          BOT_ISSUE_NUMBER: ${{ steps.release.outputs.issue }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const e = JSON.parse(readFileSync(process.env.BOT_EVIDENCE_PATH, 'utf8'));
+          const source = e.source;
+          if (e.headSha !== process.env.BOT_HEAD_SHA || e.issue !== Number(process.env.BOT_ISSUE_NUMBER)
+              || source?.repository !== process.env.GITHUB_REPOSITORY || source?.baseRef !== 'main'
+              || source?.pullRequest !== Number(process.env.BOT_PR_NUMBER)
+              || source?.runId !== Number(process.env.BOT_EVIDENCE_RUN_ID)) {
+            throw new Error('Trusted evidence does not match the current release PR, issue, head and run');
+          }
+          NODE
       - name: Require trusted production controller on main
         run: |
           if [ ! -f scripts/bot.mjs ]; then
             echo '::error::main does not yet contain the trusted production controller. Bootstrap it through a protected owner-reviewed PR before enabling promotion.'
             exit 1
           fi
+      - name: Set up Node.js for existing candidate checks
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install candidate dependencies in read-only gate job
+        if: ${{ hashFiles('candidate/package.json') != '' }}
+        working-directory: candidate
+        run: npm ci
+      - name: Install Playwright Chromium for existing accessibility gate
+        if: ${{ hashFiles('candidate/package.json') != '' }}
+        working-directory: candidate
+        run: npx --no-install playwright install --with-deps chromium
       - name: Validate release evidence, migrations, preview and rollback
         env:
           BOT_PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           BOT_TARGET_DIR: ${{ github.workspace }}/candidate
           BOT_EVIDENCE_PATH: ${{ github.workspace }}/evidence/bot-evidence.json
-          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/bot.mjs production-gate
+      - name: Publish successful gate receipt for exact release
+        env:
+          BOT_PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          BOT_HEAD_SHA: ${{ steps.release.outputs.sha }}
+          BOT_EVIDENCE_RUN_ID: ${{ steps.release.outputs.run_id }}
+          BOT_ISSUE_NUMBER: ${{ steps.release.outputs.issue }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          const receipt = {
+            repository: process.env.GITHUB_REPOSITORY,
+            pullRequest: Number(process.env.BOT_PR_NUMBER),
+            headSha: process.env.BOT_HEAD_SHA,
+            gateRunId: Number(process.env.GITHUB_RUN_ID),
+            gateRunAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+            evidenceRunId: Number(process.env.BOT_EVIDENCE_RUN_ID),
+            issue: Number(process.env.BOT_ISSUE_NUMBER),
+            status: 'passed',
+          };
+          writeFileSync('production-gate-receipt.json', JSON.stringify(receipt));
+          NODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: production-gate-receipt-${{ github.run_attempt }}
+          path: production-gate-receipt.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Failure summary
         if: failure()
         run: echo "::error::Release blocked by production gate. Inspect failed evidence." >> "$GITHUB_STEP_SUMMARY"

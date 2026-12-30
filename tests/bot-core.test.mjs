@@ -5,6 +5,12 @@ import {
   branchForIssue,
   canMergeDev,
   canMergeMain,
+  independentReleaseApproval,
+  latestProductionGate,
+  isTrustedProductionRun,
+  releasePreparation,
+  releaseSourceIssue,
+  releaseDescription,
   canMergeOldPr,
   designAndQualityAudit,
   latestReviewStates,
@@ -343,52 +349,112 @@ test('canMergeOldPr safely allows merge only if it does not harm current applica
   assert.equal(canMergeOldPr({ pr: requestedChangesPr }).ok, false);
 });
 
-test('canMergeMain allows only verified dev -> main release PRs with all checks passing', () => {
-  const checks = Object.fromEntries([...REQUIRED_CHECKS, 'Bot final review'].map(c => [c, 'success']));
+test('canMergeMain requires enabled production, same repo, exact trusted gate and independent approval', () => {
+  const repository = 'appiah233/fynnestlady';
+  const checks = Object.fromEntries([...REQUIRED_CHECKS, 'Bot final review', 'production-gate'].map(c => [c, 'success']));
   const releasePr = {
-    number: 80,
-    base: { ref: 'main' },
-    head: { ref: 'dev', sha: HEAD },
-    draft: false,
-    state: 'open',
-    mergeable: true,
-    mergeable_state: 'clean',
-    reviews: [],
+    number: 80, base: { ref: 'main', repo: { full_name: repository } },
+    head: { ref: 'dev', sha: HEAD, repo: { full_name: repository } },
+    draft: false, state: 'open', mergeable: true, mergeable_state: 'clean', reviews: [],
   };
-
-  assert.equal(canMergeMain({ pr: releasePr, checks }).ok, true);
-
-  // Feature branches may never auto-merge directly to main
-  const featureToMain = { ...releasePr, head: { ref: 'feature/99-direct', sha: HEAD } };
-  assert.equal(canMergeMain({ pr: featureToMain, checks }).ok, false);
-
-  // Missing Bot final review blocks merge
-  const missingBotReview = { ...checks, 'Bot final review': 'failure' };
-  assert.equal(canMergeMain({ pr: releasePr, checks: missingBotReview }).ok, false);
-
-  // Dirty merge state blocks merge
-  assert.equal(canMergeMain({ pr: { ...releasePr, mergeable_state: 'dirty' }, checks }).ok, false);
-
-  // Human CHANGES_REQUESTED blocks merge
-  assert.equal(
-    canMergeMain({ pr: { ...releasePr, reviews: [{ state: 'CHANGES_REQUESTED' }] }, checks }).ok,
-    false
-  );
-
-  // Kill switch blocks merge
-  assert.equal(canMergeMain({ pr: releasePr, checks, killSwitch: true }).ok, false);
-
-  // Any failing non-required check (e.g. CodeQL or Vercel preview) blocks both dev and main merges
-  const withFailingCheck = { ...checks, CodeQL: 'failure' };
-  const mainBlocked = canMergeMain({ pr: releasePr, checks: withFailingCheck });
-  assert.equal(mainBlocked.ok, false);
-  assert.match(mainBlocked.reasons.join(' '), /CodeQL/);
-
+  const valid = { pr: releasePr, checks, repository, productionEnabled: true, independentApproval: true, productionGateVerified: true };
+  assert.equal(canMergeMain(valid).ok, true);
+  for (const overrides of [
+    { productionEnabled: false }, { killSwitch: true }, { independentApproval: false },
+    { productionGateVerified: false }, { repository: 'other/repo' },
+    { checks: { ...checks, 'Bot final review': 'failure' } },
+    { pr: { ...releasePr, head: { ...releasePr.head, ref: 'feature/99-direct' } } },
+    { pr: { ...releasePr, requested_reviewers: [{ login: 'owner' }] } },
+    { pr: { ...releasePr, requested_teams: [{ slug: 'team' }] } },
+    { pr: { ...releasePr, mergeable_state: 'dirty' } },
+    { pr: { ...releasePr, reviews: [{ state: 'CHANGES_REQUESTED' }] } },
+    { checks: { ...checks, CodeQL: 'failure' } },
+  ]) assert.equal(canMergeMain({ ...valid, ...overrides }).ok, false, JSON.stringify(overrides));
+  for (const status of [undefined, 'skipped', 'neutral', 'cancelled', 'failure', 'queued']) {
+    assert.equal(canMergeMain({ ...valid, checks: { ...checks, 'production-gate': status } }).ok, false, String(status));
+  }
   const devBlockedInput = mergeInput();
   devBlockedInput.checks = { ...devBlockedInput.checks, 'Vercel – fynnestlady': 'failure' };
-  const devBlocked = canMergeDev(devBlockedInput);
-  assert.equal(devBlocked.ok, false);
-  assert.match(devBlocked.reasons.join(' '), /Vercel/);
+  assert.equal(canMergeDev(devBlockedInput).ok, false);
+});
+
+test('release preparation is read-only on dry-run or disabled promotion, and rejects stale prepared heads', () => {
+  const params = { productionEnabled: true, dryRun: false, devSha: HEAD, preparedSha: HEAD,
+    mainSha: 'b'.repeat(40), devTree: 'c'.repeat(40), mainTree: 'd'.repeat(40) };
+  assert.equal(releasePreparation(params).action, 'prepare');
+  assert.equal(releasePreparation({ ...params, dryRun: true }).action, 'read-only');
+  assert.equal(releasePreparation({ ...params, productionEnabled: false }).action, 'read-only');
+  assert.equal(releasePreparation({ ...params, preparedSha: undefined }).action, 'blocked');
+  assert.equal(releasePreparation({ ...params, preparedSha: 'b'.repeat(40) }).action, 'blocked');
+  assert.equal(releasePreparation({ ...params, devTree: params.mainTree }).action, 'none');
+  assert.equal(releasePreparation({ ...params, mainTree: null }).action, 'blocked');
+});
+
+test('release issue reference comes from the exact merged dev PR and includes required headings', () => {
+  const repository = 'appiah233/fynnestlady';
+  const merged = { number: 131, merge_commit_sha: HEAD, merged_at: '2026-12-30T17:00:00Z',
+    base: { ref: 'dev', repo: { full_name: repository } }, body: 'Closes #130' };
+  assert.deepEqual(releaseSourceIssue([merged], { devSha: HEAD, repository }), { issue: 130, sourcePr: 131 });
+  for (const invalid of [
+    { ...merged, merge_commit_sha: 'b'.repeat(40) }, { ...merged, merged_at: null },
+    { ...merged, body: 'No issue reference' }, { ...merged, base: { ref: 'main', repo: { full_name: repository } } },
+  ]) assert.equal(releaseSourceIssue([invalid], { devSha: HEAD, repository }), null);
+  assert.equal(releaseSourceIssue([merged, merged], { devSha: HEAD, repository }), null);
+  const body = releaseDescription({ devSha: HEAD, mainSha: 'b'.repeat(40), issue: 130, sourcePr: 131 });
+  assert.match(body, /^Refs #130/);
+  for (const h of ['Problem', 'Business value', 'Scope', 'Non-goals', 'Security impact', 'Tests added', 'Rollback', 'Coordination entry']) {
+    assert.ok(body.split('\n').includes(`# ${h}`));
+  }
+});
+
+test('independent approval must be current, decisive, human and not the PR author', () => {
+  const author = 'fynnestlady-engineering-bot[bot]';
+  const options = { headSha: HEAD, author, botLogin: author };
+  const good = { user: { login: 'owner', type: 'User' }, state: 'APPROVED', commit_id: HEAD, id: 1, submitted_at: '2026-12-30T17:00:00Z' };
+  assert.equal(independentReleaseApproval([good], options), true);
+  assert.equal(independentReleaseApproval([{ ...good, commit_id: 'b'.repeat(40) }], options), false);
+  assert.equal(independentReleaseApproval([{ ...good, user: { login: author } }], options), false);
+  assert.equal(independentReleaseApproval([{ ...good, user: { login: 'other[bot]', type: 'Bot' } }], options), false);
+  const dismiss = { ...good, state: 'DISMISSED', id: 2, submitted_at: '2026-12-30T17:01:00Z' };
+  assert.equal(independentReleaseApproval([good, dismiss], options), false);
+  assert.equal(independentReleaseApproval([good, { ...dismiss, state: 'CHANGES_REQUESTED' }], options), false);
+  assert.equal(independentReleaseApproval([good, { ...dismiss, state: 'COMMENTED' }], options), true);
+});
+
+test('production check must be the newest exact-head GitHub Actions job from the protected workflow', () => {
+  const repository = 'appiah233/fynnestlady';
+  const good = { id: 20, name: 'production-gate', app: { slug: 'github-actions' }, head_sha: HEAD,
+    status: 'completed', conclusion: 'success', details_url: `https://github.com/${repository}/actions/runs/10/job/20`, pull_requests: [{ number: 80 }] };
+  const selected = latestProductionGate([good], { repository, headSha: HEAD });
+  assert.equal(selected.runId, 10);
+  for (const state of ['skipped', 'cancelled', 'failure']) {
+    assert.equal(latestProductionGate([good, { ...good, id: 21, conclusion: state }], { repository, headSha: HEAD }), null);
+  }
+  assert.equal(latestProductionGate([{ ...good, app: { slug: 'untrusted-app' } }], { repository, headSha: HEAD }), null);
+  assert.equal(latestProductionGate([{ ...good, head_sha: 'b'.repeat(40) }], { repository, headSha: HEAD }), null);
+  const pr = { number: 80, head: { sha: HEAD }, created_at: '2026-12-30T17:00:00Z' };
+  const run = { id: 10, workflow_id: 100, path: '.github/workflows/production-gate.yml', event: 'pull_request',
+    head_sha: HEAD, head_branch: 'dev', head_repository: { full_name: repository },
+    created_at: '2026-12-30T17:00:02Z', run_attempt: 1, status: 'completed', conclusion: 'success', pull_requests: [{ number: 80 }] };
+  const context = { ...selected, pr, repository, workflowId: 100 };
+  assert.equal(isTrustedProductionRun(run, context), true);
+  for (const override of [
+    { workflow_id: 101 }, { path: '.github/workflows/other.yml' }, { event: 'push' }, { head_sha: 'b'.repeat(40) },
+    { head_repository: { full_name: 'other/repo' } }, { created_at: '2026-12-30T16:59:59Z' }, { conclusion: 'skipped' },
+  ]) assert.equal(isTrustedProductionRun({ ...run, ...override }, context), false);
+  assert.equal(isTrustedProductionRun({ ...run, pull_requests: [{ number: 81 }] }, { ...context, check: { ...good, pull_requests: [] } }), false);
+  assert.equal(isTrustedProductionRun({ ...run, pull_requests: [] }, { ...context, check: { ...good, pull_requests: [] } }), false);
+  const unassociated = { ...run, pull_requests: [] };
+  const fallback = { ...context, check: { ...good, pull_requests: [] },
+    receipt: { repository, pullRequest: 80, headSha: HEAD, gateRunId: 10, gateRunAttempt: 1,
+      evidenceRunId: 17, issue: 130, status: 'passed' } };
+  assert.equal(isTrustedProductionRun(unassociated, fallback), true);
+  for (const change of [{ pullRequest: 81 }, { headSha: 'b'.repeat(40) }, { gateRunId: 11 },
+    { gateRunAttempt: 2 }, { repository: 'other/repo' }, { status: 'skipped' }, { evidenceRunId: 0 }]) {
+    assert.equal(isTrustedProductionRun(unassociated, { ...fallback, receipt: { ...fallback.receipt, ...change } }), false);
+  }
+  assert.equal(isTrustedProductionRun({ ...unassociated, pull_requests: [{ number: 81 }] }, fallback), false);
+  assert.equal(isTrustedProductionRun({ ...unassociated, conclusion: 'failure' }, fallback), false);
 });
 
 test('designAndQualityAudit verifies scope, design flow, and code quality with actionable fixes', () => {

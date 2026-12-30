@@ -286,3 +286,14 @@ Rollback: Revert the scoped UI/test commit; no data or schema rollback.
 Status: Implementation and local fixture tests in progress.
 Final scope amendment: Scoped CSS and the global BackToTop marker suppress only the overlapping floating button while the catalogue editor is open. The editor action bar uses equal-width mobile actions; storefront behavior is unchanged.
 Validation: Prior full 15-case local run passed (12 checked-in admin/editor browser tests plus two previews and a real isolated fixture create/edit/reload). Final build passed including lint/type checks; final seven-case browser rerun passed all four viewport sizes, both previews and the real fixture create/edit/reload. No production data written. Protected independent review and deployment pending.
+
+## 2026-12-30 — Dexta — Issue #130 — Protected release sequencing
+Branch: feature/130-protected-release-sequencing
+Role: Implementation; architecture/security and testing assessment; independent protected review pending.
+Objective: Resolve failed run #86 without bypassing production evidence, preserving Building Memo and ADR-014.
+Scope: Separate read-only dev baseline/PR creation from trusted exact-head production validation and guarded merge; bind the evidence manifest to its PR and run; require exact current production gate and independent approval in merge-main; feed existing accessibility test dependencies without production credentials.
+Non-goals: No direct main push, branch rule changes, bypass, credential expansion outside existing repo-scoped App, database migrations, checkout/payment/auth or unrelated application changes.
+Dependencies: Dev b0ccfdd (PR #129), current independent checks, GitHub App, protected production gate and owner review. Bot release is active; it failed closed on missing artifact before opening a PR.
+Conflicts checked: Open dependency PRs unrelated; latest dev tree exactly equals the tested catalogue editor tree. New release controller must itself pass independent dev and main review. Current main workflow can be manually dispatched from reviewed dev if old default-branch event wiring cannot trigger it; never submit a merge with missing gate or approval.
+Rollback: A protected revert of the workflow/controller patch; if a defect is suspected, stop promotion and report.
+Status: Implementation and regression testing underway.
