@@ -31,7 +31,7 @@ test('quality gate validates the candidate tree selected by BOT_TARGET_DIR', () 
     mkdirSync(join(candidate, 'src'));
     const result = spawnSync(process.execPath, ['scripts/bot.mjs', 'quality'], {
       cwd: root,
-      env: { ...process.env, BOT_TARGET_DIR: candidate },
+      env: { ...process.env, BOT_BASE_REF: '', BOT_TARGET_DIR: candidate },
       encoding: 'utf8',
     });
     assert.notEqual(result.status, 0, `Candidate source without package.json must fail. Output: ${result.stdout}${result.stderr}`);
@@ -53,7 +53,7 @@ test('policy gate catches forbidden infrastructure in a candidate commit', () =>
     git(candidate, 'commit', '-qm', 'unapproved infrastructure');
     const result = spawnSync(process.execPath, ['scripts/bot.mjs', 'policy'], {
       cwd: root,
-      env: { ...process.env, BOT_TARGET_DIR: candidate },
+      env: { ...process.env, BOT_BASE_REF: '', BOT_TARGET_DIR: candidate },
       encoding: 'utf8',
     });
     assert.notEqual(result.status, 0, 'Unapproved infrastructure must fail the policy gate');
@@ -87,7 +87,7 @@ test('evidence gate requires an explicit trusted manifest outside the candidate 
     }));
     const result = spawnSync(process.execPath, ['scripts/bot.mjs', 'evidence'], {
       cwd: root,
-      env: { ...process.env, BOT_TARGET_DIR: candidate, BOT_EVIDENCE_PATH: evidencePath },
+      env: { ...process.env, BOT_BASE_REF: '', BOT_TARGET_DIR: candidate, BOT_EVIDENCE_PATH: evidencePath },
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, `Matching evidence fixture must pass. Output: ${result.stdout}${result.stderr}`);
@@ -97,7 +97,7 @@ test('evidence gate requires an explicit trusted manifest outside the candidate 
     writeFileSync(untrustedPath, '{}');
     const withoutTrustedPath = spawnSync(process.execPath, ['scripts/bot.mjs', 'evidence'], {
       cwd: root,
-      env: { ...process.env, BOT_TARGET_DIR: candidate, BOT_EVIDENCE_PATH: '' },
+      env: { ...process.env, BOT_BASE_REF: '', BOT_TARGET_DIR: candidate, BOT_EVIDENCE_PATH: '' },
       encoding: 'utf8',
     });
     assert.notEqual(withoutTrustedPath.status, 0, 'Candidate-provided evidence must not be trusted by default');
@@ -122,7 +122,7 @@ test('security gate blocks synthetic credentials without printing their values',
       writeFileSync(join(candidate, 'config.txt'), `${value}\n`);
       const result = spawnSync(process.execPath, ['scripts/bot.mjs', 'security'], {
         cwd: root,
-        env: { ...process.env, BOT_TARGET_DIR: candidate },
+        env: { ...process.env, BOT_BASE_REF: '', BOT_TARGET_DIR: candidate },
         encoding: 'utf8',
       });
       assert.notEqual(result.status, 0, `Synthetic ${value.split('=')[0]} must block the candidate`);

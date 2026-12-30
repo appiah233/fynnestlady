@@ -22,6 +22,12 @@ function assemble(reviewDir, outputPath, source = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      // The trusted quality controller exports BOT_PR_NUMBER for the outer
+      // candidate. Isolate the evidence fixture from that real PR identity.
+      BOT_PR_NUMBER: '',
+      BOT_EVIDENCE_REPOSITORY: '',
+      BOT_EVIDENCE_RUN_ID: '',
+      BOT_BASE_REF: '',
       BOT_CHANGED_FILES: JSON.stringify(['src/app/page.tsx']),
       BOT_HEAD_SHA: HEAD,
       BOT_ISSUE_NUMBER: '42',
