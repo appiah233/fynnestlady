@@ -18,6 +18,7 @@ create table private.shipping_rates (
   region text not null check(length(btrim(region)) between 1 and 100 and region=btrim(region)),
   fee_minor integer not null check(fee_minor between 0 and 100000000),
   currency text not null default 'GHS' check(currency='GHS'),
+  check (country <> 'GH' or region in ('Ahafo','Ashanti','Bono','Bono East','Central','Eastern','Greater Accra','North East','Northern','Oti','Savannah','Upper East','Upper West','Volta','Western','Western North')),
   active boolean not null default false,
   updated_at timestamptz not null default now(),
   primary key(provider_id,country,region)
@@ -53,7 +54,7 @@ create table private.shipping_notification_outbox (
   unique(order_id,milestone)
 );
 alter table private.shipping_notification_outbox enable row level security;
-revoke all on private.shipping_notification_outbox from public,anon,authenticated;
+revoke all on private.shipping_notification_outbox from public,anon,authenticated,service_role;
 create table private.shipping_audit (
   id uuid primary key default gen_random_uuid(),
   actor_subject text not null check(length(actor_subject) between 1 and 255),
@@ -68,7 +69,7 @@ alter table private.shipping_test_orders enable row level security;
 alter table private.shipping_shipments enable row level security;
 alter table private.shipping_events enable row level security;
 alter table private.shipping_audit enable row level security;
-revoke all on private.shipping_test_gate,private.shipping_providers,private.shipping_rates,private.shipping_test_orders,private.shipping_shipments,private.shipping_events,private.shipping_audit from public,anon,authenticated;
+revoke all on private.shipping_test_gate,private.shipping_providers,private.shipping_rates,private.shipping_test_orders,private.shipping_shipments,private.shipping_events,private.shipping_audit from public,anon,authenticated,service_role;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='fynnest_shipping_admin') then
     create role fynnest_shipping_admin nologin nosuperuser nobypassrls nocreaterole nocreatedb noreplication;
@@ -85,7 +86,7 @@ begin
     raise exception 'Shipping test unavailable' using errcode='P0001';
   end if;
 end $$;
-revoke all on function private.shipping_require_test() from public,anon,authenticated;
+revoke all on function private.shipping_require_test() from public,anon,authenticated,service_role;
 
 create function private.shipping_options_test(p_country text,p_region text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -101,7 +102,7 @@ begin
       and (p.scope='both' or (p.scope='local' and r.country='GH') or (p.scope='international' and r.country<>'GH'))
   ),'[]'::jsonb);
 end $$;
-revoke all on function private.shipping_options_test(text,text) from public,anon,authenticated;
+revoke all on function private.shipping_options_test(text,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_options_test(text,text) to fynnest_shipping_reader;
 create function private.shipping_quote_test(p_country text,p_region text,p_provider uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -112,7 +113,7 @@ begin
   if quote is null then raise exception 'Shipping rate unavailable' using errcode='P0001'; end if;
   return quote;
 end $$;
-revoke all on function private.shipping_quote_test(text,text,uuid) from public,anon,authenticated;
+revoke all on function private.shipping_quote_test(text,text,uuid) from public,anon,authenticated,service_role;
 
 create function private.shipping_admin_list_test() returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
 begin
@@ -123,7 +124,7 @@ begin
     'orders',coalesce((select jsonb_agg(jsonb_build_object('orderId',o.order_id,'country',o.country,'shipment',to_jsonb(s)) order by o.order_id)
       from private.shipping_test_orders o join public.orders po on po.id=o.order_id left join private.shipping_shipments s using(order_id) where po.status::text in ('paid','processing','fulfilled')),'[]'::jsonb));
 end $$;
-revoke all on function private.shipping_admin_list_test() from public,anon,authenticated;
+revoke all on function private.shipping_admin_list_test() from public,anon,authenticated,service_role;
 grant execute on function private.shipping_admin_list_test() to fynnest_shipping_admin;
 
 create function private.shipping_save_provider_test(p_actor text,p_id uuid,p_name text,p_scope text,p_capability text,p_carrier text,p_active boolean)
@@ -142,7 +143,7 @@ begin
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'provider_saved',v_id::text);
   return v_id;
 end $$;
-revoke all on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) from public,anon,authenticated;
+revoke all on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) to fynnest_shipping_admin;
 
 create function private.shipping_save_rate_test(p_actor text,p_provider uuid,p_country text,p_region text,p_fee integer,p_active boolean)
@@ -158,7 +159,7 @@ begin
   on conflict(provider_id,country,region) do update set fee_minor=excluded.fee_minor,active=excluded.active,updated_at=now();
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'rate_saved',p_provider::text);
 end $$;
-revoke all on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) from public,anon,authenticated;
+revoke all on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) to fynnest_shipping_admin;
 
 create function private.shipping_assign_test(p_actor text,p_order uuid,p_provider uuid,p_reference text)
@@ -174,7 +175,7 @@ begin
   insert into private.shipping_events(order_id,status,actor_subject) values(p_order,'booked',p_actor);
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'shipment_assigned',p_order::text);
 end $$;
-revoke all on function private.shipping_assign_test(text,uuid,uuid,text) from public,anon,authenticated;
+revoke all on function private.shipping_assign_test(text,uuid,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_assign_test(text,uuid,uuid,text) to fynnest_shipping_admin;
 
 create function private.shipping_add_event_test(p_actor text,p_order uuid,p_status text)
@@ -205,7 +206,7 @@ begin
   end if;
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'event_recorded',p_order::text);
 end $$;
-revoke all on function private.shipping_add_event_test(text,uuid,text) from public,anon,authenticated;
+revoke all on function private.shipping_add_event_test(text,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_add_event_test(text,uuid,text) to fynnest_shipping_admin;
 
 create function private.shipping_tracking_projection_test(p_order uuid)
@@ -218,7 +219,7 @@ begin
       order by e.id) from private.shipping_events e where e.order_id=s.order_id),'[]'::jsonb))
     from private.shipping_shipments s where s.order_id=p_order);
 end $$;
-revoke all on function private.shipping_tracking_projection_test(uuid) from public,anon,authenticated;
+revoke all on function private.shipping_tracking_projection_test(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_tracking_projection_test(uuid) to fynnest_shipping_admin;
 create function private.shipping_customer_tracking_test(p_subject text,p_order uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -228,7 +229,7 @@ begin
     where t.order_id=p_order and o.clerk_user_id=p_subject) then return null; end if;
   return private.shipping_tracking_projection_test(p_order);
 end $$;
-revoke all on function private.shipping_customer_tracking_test(text,uuid) from public,anon,authenticated;
+revoke all on function private.shipping_customer_tracking_test(text,uuid) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_customer_tracking_test(text,uuid) to fynnest_shipping_reader;
 ),
   country text not null check(country ~ '^[A-Z]{2}
@@ -262,7 +263,7 @@ alter table private.shipping_test_orders enable row level security;
 alter table private.shipping_shipments enable row level security;
 alter table private.shipping_events enable row level security;
 alter table private.shipping_audit enable row level security;
-revoke all on private.shipping_test_gate,private.shipping_providers,private.shipping_rates,private.shipping_test_orders,private.shipping_shipments,private.shipping_events,private.shipping_audit from public,anon,authenticated;
+revoke all on private.shipping_test_gate,private.shipping_providers,private.shipping_rates,private.shipping_test_orders,private.shipping_shipments,private.shipping_events,private.shipping_audit from public,anon,authenticated,service_role;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='fynnest_shipping_admin') then
     create role fynnest_shipping_admin nologin nosuperuser nobypassrls nocreaterole nocreatedb noreplication;
@@ -279,7 +280,7 @@ begin
     raise exception 'Shipping test unavailable' using errcode='P0001';
   end if;
 end $$;
-revoke all on function private.shipping_require_test() from public,anon,authenticated;
+revoke all on function private.shipping_require_test() from public,anon,authenticated,service_role;
 
 create function private.shipping_options_test(p_country text,p_region text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -295,7 +296,7 @@ begin
       and (p.scope='both' or (p.scope='local' and r.country='GH') or (p.scope='international' and r.country<>'GH'))
   ),'[]'::jsonb);
 end $$;
-revoke all on function private.shipping_options_test(text,text) from public,anon,authenticated;
+revoke all on function private.shipping_options_test(text,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_options_test(text,text) to fynnest_shipping_reader;
 create function private.shipping_quote_test(p_country text,p_region text,p_provider uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -306,7 +307,7 @@ begin
   if quote is null then raise exception 'Shipping rate unavailable' using errcode='P0001'; end if;
   return quote;
 end $$;
-revoke all on function private.shipping_quote_test(text,text,uuid) from public,anon,authenticated;
+revoke all on function private.shipping_quote_test(text,text,uuid) from public,anon,authenticated,service_role;
 
 create function private.shipping_admin_list_test() returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
 begin
@@ -317,7 +318,7 @@ begin
     'orders',coalesce((select jsonb_agg(jsonb_build_object('orderId',o.order_id,'shipment',to_jsonb(s)) order by o.order_id)
       from private.shipping_test_orders o left join private.shipping_shipments s using(order_id)),'[]'::jsonb));
 end $$;
-revoke all on function private.shipping_admin_list_test() from public,anon,authenticated;
+revoke all on function private.shipping_admin_list_test() from public,anon,authenticated,service_role;
 grant execute on function private.shipping_admin_list_test() to fynnest_shipping_admin;
 
 create function private.shipping_save_provider_test(p_actor text,p_id uuid,p_name text,p_scope text,p_capability text,p_carrier text,p_active boolean)
@@ -336,7 +337,7 @@ begin
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'provider_saved',v_id::text);
   return v_id;
 end $$;
-revoke all on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) from public,anon,authenticated;
+revoke all on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) to fynnest_shipping_admin;
 
 create function private.shipping_save_rate_test(p_actor text,p_provider uuid,p_country text,p_region text,p_fee integer,p_active boolean)
@@ -352,7 +353,7 @@ begin
   on conflict(provider_id,country,region) do update set fee_minor=excluded.fee_minor,active=excluded.active,updated_at=now();
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'rate_saved',p_provider::text);
 end $$;
-revoke all on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) from public,anon,authenticated;
+revoke all on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) to fynnest_shipping_admin;
 
 create function private.shipping_assign_test(p_actor text,p_order uuid,p_provider uuid,p_reference text)
@@ -367,7 +368,7 @@ begin
   insert into private.shipping_events(order_id,status,actor_subject) values(p_order,'booked',p_actor);
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'shipment_assigned',p_order::text);
 end $$;
-revoke all on function private.shipping_assign_test(text,uuid,uuid,text) from public,anon,authenticated;
+revoke all on function private.shipping_assign_test(text,uuid,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_assign_test(text,uuid,uuid,text) to fynnest_shipping_admin;
 
 create function private.shipping_add_event_test(p_actor text,p_order uuid,p_status text)
@@ -389,7 +390,7 @@ begin
   insert into private.shipping_events(order_id,status,actor_subject) values(p_order,p_status,p_actor);
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'event_recorded',p_order::text);
 end $$;
-revoke all on function private.shipping_add_event_test(text,uuid,text) from public,anon,authenticated;
+revoke all on function private.shipping_add_event_test(text,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_add_event_test(text,uuid,text) to fynnest_shipping_admin;
 
 create function private.shipping_tracking_projection_test(p_order uuid)
@@ -402,7 +403,7 @@ begin
       order by e.recorded_at,e.id) from private.shipping_events e where e.order_id=s.order_id),'[]'::jsonb))
     from private.shipping_shipments s where s.order_id=p_order);
 end $$;
-revoke all on function private.shipping_tracking_projection_test(uuid) from public,anon,authenticated;
+revoke all on function private.shipping_tracking_projection_test(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_tracking_projection_test(uuid) to fynnest_shipping_admin;
 create function private.shipping_customer_tracking_test(p_subject text,p_order uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -412,7 +413,7 @@ begin
     where t.order_id=p_order and o.clerk_user_id=p_subject) then return null; end if;
   return private.shipping_tracking_projection_test(p_order);
 end $$;
-revoke all on function private.shipping_customer_tracking_test(text,uuid) from public,anon,authenticated;
+revoke all on function private.shipping_customer_tracking_test(text,uuid) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_customer_tracking_test(text,uuid) to fynnest_shipping_reader;
 )
 );
@@ -446,7 +447,7 @@ alter table private.shipping_test_orders enable row level security;
 alter table private.shipping_shipments enable row level security;
 alter table private.shipping_events enable row level security;
 alter table private.shipping_audit enable row level security;
-revoke all on private.shipping_test_gate,private.shipping_providers,private.shipping_rates,private.shipping_test_orders,private.shipping_shipments,private.shipping_events,private.shipping_audit from public,anon,authenticated;
+revoke all on private.shipping_test_gate,private.shipping_providers,private.shipping_rates,private.shipping_test_orders,private.shipping_shipments,private.shipping_events,private.shipping_audit from public,anon,authenticated,service_role;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='fynnest_shipping_admin') then
     create role fynnest_shipping_admin nologin nosuperuser nobypassrls nocreaterole nocreatedb noreplication;
@@ -463,7 +464,7 @@ begin
     raise exception 'Shipping test unavailable' using errcode='P0001';
   end if;
 end $$;
-revoke all on function private.shipping_require_test() from public,anon,authenticated;
+revoke all on function private.shipping_require_test() from public,anon,authenticated,service_role;
 
 create function private.shipping_options_test(p_country text,p_region text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -479,7 +480,7 @@ begin
       and (p.scope='both' or (p.scope='local' and r.country='GH') or (p.scope='international' and r.country<>'GH'))
   ),'[]'::jsonb);
 end $$;
-revoke all on function private.shipping_options_test(text,text) from public,anon,authenticated;
+revoke all on function private.shipping_options_test(text,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_options_test(text,text) to fynnest_shipping_reader;
 create function private.shipping_quote_test(p_country text,p_region text,p_provider uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -490,7 +491,7 @@ begin
   if quote is null then raise exception 'Shipping rate unavailable' using errcode='P0001'; end if;
   return quote;
 end $$;
-revoke all on function private.shipping_quote_test(text,text,uuid) from public,anon,authenticated;
+revoke all on function private.shipping_quote_test(text,text,uuid) from public,anon,authenticated,service_role;
 
 create function private.shipping_admin_list_test() returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
 begin
@@ -501,7 +502,7 @@ begin
     'orders',coalesce((select jsonb_agg(jsonb_build_object('orderId',o.order_id,'shipment',to_jsonb(s)) order by o.order_id)
       from private.shipping_test_orders o left join private.shipping_shipments s using(order_id)),'[]'::jsonb));
 end $$;
-revoke all on function private.shipping_admin_list_test() from public,anon,authenticated;
+revoke all on function private.shipping_admin_list_test() from public,anon,authenticated,service_role;
 grant execute on function private.shipping_admin_list_test() to fynnest_shipping_admin;
 
 create function private.shipping_save_provider_test(p_actor text,p_id uuid,p_name text,p_scope text,p_capability text,p_carrier text,p_active boolean)
@@ -520,7 +521,7 @@ begin
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'provider_saved',v_id::text);
   return v_id;
 end $$;
-revoke all on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) from public,anon,authenticated;
+revoke all on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_save_provider_test(text,uuid,text,text,text,text,boolean) to fynnest_shipping_admin;
 
 create function private.shipping_save_rate_test(p_actor text,p_provider uuid,p_country text,p_region text,p_fee integer,p_active boolean)
@@ -536,7 +537,7 @@ begin
   on conflict(provider_id,country,region) do update set fee_minor=excluded.fee_minor,active=excluded.active,updated_at=now();
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'rate_saved',p_provider::text);
 end $$;
-revoke all on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) from public,anon,authenticated;
+revoke all on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_save_rate_test(text,uuid,text,text,integer,boolean) to fynnest_shipping_admin;
 
 create function private.shipping_assign_test(p_actor text,p_order uuid,p_provider uuid,p_reference text)
@@ -551,7 +552,7 @@ begin
   insert into private.shipping_events(order_id,status,actor_subject) values(p_order,'booked',p_actor);
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'shipment_assigned',p_order::text);
 end $$;
-revoke all on function private.shipping_assign_test(text,uuid,uuid,text) from public,anon,authenticated;
+revoke all on function private.shipping_assign_test(text,uuid,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_assign_test(text,uuid,uuid,text) to fynnest_shipping_admin;
 
 create function private.shipping_add_event_test(p_actor text,p_order uuid,p_status text)
@@ -573,7 +574,7 @@ begin
   insert into private.shipping_events(order_id,status,actor_subject) values(p_order,p_status,p_actor);
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'event_recorded',p_order::text);
 end $$;
-revoke all on function private.shipping_add_event_test(text,uuid,text) from public,anon,authenticated;
+revoke all on function private.shipping_add_event_test(text,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_add_event_test(text,uuid,text) to fynnest_shipping_admin;
 
 create function private.shipping_tracking_projection_test(p_order uuid)
@@ -586,7 +587,7 @@ begin
       order by e.recorded_at,e.id) from private.shipping_events e where e.order_id=s.order_id),'[]'::jsonb))
     from private.shipping_shipments s where s.order_id=p_order);
 end $$;
-revoke all on function private.shipping_tracking_projection_test(uuid) from public,anon,authenticated;
+revoke all on function private.shipping_tracking_projection_test(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_tracking_projection_test(uuid) to fynnest_shipping_admin;
 create function private.shipping_customer_tracking_test(p_subject text,p_order uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
@@ -596,7 +597,7 @@ begin
     where t.order_id=p_order and o.clerk_user_id=p_subject) then return null; end if;
   return private.shipping_tracking_projection_test(p_order);
 end $$;
-revoke all on function private.shipping_customer_tracking_test(text,uuid) from public,anon,authenticated;
+revoke all on function private.shipping_customer_tracking_test(text,uuid) from public,anon,authenticated,service_role;
 grant execute on function private.shipping_customer_tracking_test(text,uuid) to fynnest_shipping_reader;
 
 -- Test sink is a durable atomic acknowledgement, not an email provider.
@@ -610,4 +611,4 @@ begin
   get diagnostics processed=row_count;
   return processed;
 end $$;
-revoke all on function private.shipping_mock_drain_test() from public,anon,authenticated,fynnest_shipping_admin,fynnest_shipping_reader;
+revoke all on function private.shipping_mock_drain_test() from public,anon,authenticated,service_role,fynnest_shipping_admin,fynnest_shipping_reader;
