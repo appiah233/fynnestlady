@@ -8,6 +8,7 @@ import { listDiscounts, listManagedProducts } from "@/lib/data/store.server";
 import { readShopInsights } from "@/lib/data/shop-insights.server";
 import { durableCatalogueEnabled, listDurableProducts } from "@/lib/data/catalogue-durable.server";
 import { listInboxMessages } from "@/lib/data/customer-inbox.server";
+import { shippingEnabled } from "@/lib/shipping/shipping.server";
 
 export const dynamic = "force-dynamic";
 
@@ -111,7 +112,7 @@ export default async function AdminPage() {
     readShopInsights(),
   ]);
 
-  return (
+  const dashboard = (
     <AdminDashboard
       initialProducts={products}
       initialMessages={messages}
@@ -120,5 +121,12 @@ export default async function AdminPage() {
       sessionMode={session.mode}
       adminEmail={session.email ?? null}
     />
+  );
+  if (!shippingEnabled() || session.mode !== "clerk") return dashboard;
+  return (
+    <>
+      <div className="container-page pt-5"><Link href="/admin/shipping" className="inline-flex min-h-11 items-center rounded-full bg-[#7c184a] px-6 text-sm font-semibold text-white">Delivery and tracking (test)</Link></div>
+      {dashboard}
+    </>
   );
 }
