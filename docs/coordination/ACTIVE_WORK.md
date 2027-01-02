@@ -340,3 +340,19 @@ Files expected: docs/coordination/ACTIVE_WORK.md only.
 Dependencies: Compare confirms main tree has zero file changes since common base 333f27e; protected dev review and CI.
 Conflicts checked: Main has no content delta from the common ancestor; four dev catalogue mirror files remain unchanged.
 Status: Prepared for protected review; no production changes.
+
+## 2027-01-02 — Issue #147 — Pixel-embedded media watermark
+
+Branch: security/147-image-watermark
+Role: Implementation; security, database and design assessment; independent review pending.
+Objective: Apply the owner's literal fynnestlady.com attribution to downloaded storefront photography, following the Building Memo.
+Business outcome: Images remain visibly branded even outside the website.
+Scope: Bundled photos (including legacy public aliases), sanitized uploads, protected catalogue publication, tests and operational documentation.
+Non-goals: DRM, logo redesign, product copy, payment, production deployment, branch protections, external image fetching.
+Design assessment: Restrained high-contrast translucent watermark inside the photo, not a CSS overlay or obstruction of key product details.
+Security assessment: New upload bytes are decoded, dimension-bounded, metadata-stripped and stamped before storage; previously unmarked files cannot become public. No raw new upload is stored. Direct object reads retain existing RLS boundaries.
+Database assessment: Additive version column, default untrusted, narrow insert grant, no data deletion; migration refuses existing active legacy media before restricting reads.
+Dependencies: Current dev; production read-only audit found six active bundled paths and one unattached test media record. Vercel remains paused; coordinate schema rollout before deployment.
+Conflicts checked: Shipping/payment changes are distinct; no dependency or workflow changes.
+Status: Implementation underway; independent testing and owner review remain required.
+Evidence: 78 unit tests passed (one opt-in native database test skipped); lint and typecheck passed. Embedded PostgreSQL replayed all 11 migrations and all four assertion scripts. Verified the marked product image visually and tested JPEG/PNG/WebP pixel contrast. CI and hosted verification are still pending; no deployment or production migration.

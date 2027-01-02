@@ -6,7 +6,8 @@ import type { AdminSession } from "@/lib/auth/admin.server";
 import {
   catalogueObjectKey, catalogueStorageOrigin, downloadCatalogueObject, uploadCatalogueObject,
 } from "./catalogue-storage.server";
-import { CATALOGUE_UUID, catalogueImageId, catalogueImagePath } from "./catalogue-images";
+import { CATALOGUE_UUID, catalogueImageId, catalogueImagePath, isBundledProductPhoto } from "./catalogue-images";
+import { WATERMARK_VERSION } from "./photography-watermark";
 import { mapCatalogueRow, type CatalogueProductRow } from "./catalogue-row";
 import {
   createManagedProduct,
@@ -135,7 +136,7 @@ async function verifyImage(client: PoolClient, value: string): Promise<string> {
   const id = catalogueImageId(value);
   if (value.startsWith("/media/catalogue/")) {
     if (!id || !(await client.query(
-      "select 1 from private.catalogue_images where id = $1::uuid and state='ready'", [id],
+      "select 1 from private.catalogue_images where id = $1::uuid and state='ready' and watermark_version=$2", [id, WATERMARK_VERSION],
     )).rows.length) {
       throw new StoreValidationError("Select an available catalogue image.", { image: "Upload the image again." });
     }
@@ -143,6 +144,9 @@ async function verifyImage(client: PoolClient, value: string): Promise<string> {
   }
   if (value.startsWith("/images/products/uploads/")) {
     throw new StoreValidationError("Upload this image to durable storage first.", { image: "Re-upload this local image." });
+  }
+  if (!isBundledProductPhoto(value)) {
+    throw new StoreValidationError("Upload or select a protected product image.", { image: "External image URLs are not supported. Upload the original photograph." });
   }
   return value;
 }
@@ -262,9 +266,9 @@ export async function saveCatalogueImage(admin: VerifiedAdmin, type: string, con
   const key = catalogueObjectKey(id);
   await withCatalogueDatabase(async (client) => {
     const result = await client.query(
-      `insert into private.catalogue_images (id, object_key, creator_subject, content_type, byte_count)
-         values ($1, $2, $3, $4, $5)`,
-      [id, key, admin.userId, type, content.byteLength],
+      `insert into private.catalogue_images (id, object_key, creator_subject, content_type, byte_count, watermark_version)
+         values ($1, $2, $3, $4, $5, $6)`,
+      [id, key, admin.userId, type, content.byteLength, WATERMARK_VERSION],
     );
     if (result.rowCount !== 1) throw new CatalogueUnavailable();
   });
@@ -292,13 +296,13 @@ export async function readCatalogueImage(id: string, admin?: VerifiedAdmin) {
     const result = await client.query<{
       object_key: string; content_type: string; byte_count: number; is_public: boolean;
     }>(
-      `select i.object_key, i.content_type, i.byte_count, exists (
+      `select i.object_key, i.content_type, i.byte_count, (i.watermark_version = 1 and exists (
           select 1 from public.products p where p.status='active' and p.image_url=$2
-        ) as is_public
+        )) as is_public
           from private.catalogue_images i
-          where i.id=$1::uuid and i.state='ready' and ($3::boolean or exists (
+          where i.id=$1::uuid and i.state='ready' and ($3::boolean or (i.watermark_version=1 and exists (
             select 1 from public.products p where p.status='active' and p.image_url=$2
-          ))`,
+          )))`,
       [id, catalogueImagePath(id), admin?.mode === "clerk"],
     );
     return result.rows[0];
