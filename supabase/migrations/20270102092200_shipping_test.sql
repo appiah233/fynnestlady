@@ -31,7 +31,7 @@ create table private.shipping_shipments (
   provider_id uuid not null references private.shipping_providers(id),
   provider_name text not null,
   carrier text not null check(carrier in ('custom','dhl','fedex')),
-  tracking_reference text not null check(tracking_reference ~ '^[A-Za-z0-9-]{1,100}$'),
+  tracking_reference text not null check(tracking_reference ~ '^TEST-[A-Za-z0-9-]{1,95}$'),
   assigned_at timestamptz not null default now()
 );
 create table private.shipping_events (
