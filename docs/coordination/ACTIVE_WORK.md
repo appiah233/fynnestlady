@@ -325,3 +325,18 @@ Files expected: supabase/migrations/20270102091455_catalogue_image_download_info
 Dependencies: #136 reviewed main deployed; user explicitly approved scoped policy operation; full protected review required to mirror actual approved production migration in Git.
 Conflicts checked: Issue #137 is bounded to catalogue Storage SELECT policies; preceding #135/#136 merged. No direct permanent branch push.
 Status: Production owner-approved policy applied; verified actual private test upload, persisted bytes and authenticated 32×32 preview; anonymous download/info blocked and listing empty. No production listing image was changed. Isolated SQL assertions and protected repository migration review pending.
+
+
+## 2027-01-02T09:36:00Z — Issue #143 protected branch sync
+
+Task ID: #143
+Branch: fix/143-main-dev-sync
+Role: Release coordination
+Objective: Preserve reviewed dev content and incorporate main ancestry before release PR #140.
+Business outcome: Restore a reviewable release with every protection intact.
+Scope: Ancestry merge of exact main 7610df7 into exact dev 06f2f23; append-only coordination.
+Non-goals: Direct protected branch push, payment activation, deployment or weakened compliance.
+Files expected: docs/coordination/ACTIVE_WORK.md only.
+Dependencies: Compare confirms main tree has zero file changes since common base 333f27e; protected dev review and CI.
+Conflicts checked: Main has no content delta from the common ancestor; four dev catalogue mirror files remain unchanged.
+Status: Prepared for protected review; no production changes.
