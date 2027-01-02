@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import {
   AlertCircle,
   Check,
@@ -863,7 +864,7 @@ export function DiscountManager({
                 <div className="flex items-center gap-3">
                   <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[8px] border border-[#eeeeee] bg-[#f5f5f5]">
                     <Image
-                      src={product.image}
+                      src={protectedPhotoSrc(product.image)}
                       alt={product.name}
                       width={48}
                       height={48}

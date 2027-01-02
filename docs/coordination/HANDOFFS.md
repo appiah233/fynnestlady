@@ -245,3 +245,6 @@ Prepared on dev-derived security/147-image-watermark. Existing public photos and
 
 ## 2027-01-02 — Issue #149 — Refined watermark
 Subtle 22% diagonal staggered pattern replaces the first single wordmark, including bundled photos and new uploads. All raster derivatives were regenerated from original pre-#148 bytes, not double-stamped. Existing schema and storage policy remain unchanged. Target dev for protected review; maintain Vercel pause.
+
+## 2027-01-02 — Issue #151 — Watermark cache refinement
+Previous live/cache URLs can retain older bytes. Use versioned source URLs when presenting bundled photos in the shop, admin, cart, and banners. Canonical product storage and authorization stay unchanged. Validate the actual optimized GET and use protected dev review only; Vercel is paused.

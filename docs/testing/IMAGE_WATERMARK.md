@@ -27,7 +27,7 @@ The 22%-opacity wordmark uses precomputed vector glyph outlines so no server fon
   authorizes resuming. No live migration was applied by this PR.
 - Before releasing, verify that the six current catalogue URLs, legacy aliases,
   campaign photos and optimized image URLs download as visibly watermarked bytes.
-  Clear stale caches as appropriate; caches or prior deployment URLs may
+  The storefront and admin previews use a new versioned cache key for bundled photography (canonical stored paths are untouched). Clear stale caches as appropriate; caches or prior deployment URLs may
   still retain previous copies. The public GitHub history already contains
   originals; the new commit cannot retroactively revoke previously copied images.
 - For any future bundled photo, generate its raster using watermarkPhoto from

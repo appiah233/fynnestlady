@@ -368,3 +368,13 @@ Design assessment: Smaller evenly spaced staggered diagonal marks, low opacity, 
 Dependencies: PR #148 merged into dev d828553; use original pre-#148 source bytes to avoid double watermarking. No previous watermark version has been released.
 Status: In progress.
 Evidence: Regenerated 22 raster paths from the unmarked pre-#148 commit, not the first stamped copies; inspected a product visually. 78 unit tests passed (one native database opt-in skipped), including quadrant-level pixel coverage and low-opacity area assertions. Lint passed. No production changes.
+
+## 2027-01-02 — Issue #151 — Watermark delivery cache
+Branch: fix/151-watermark-cache
+Role: implementation; design/security and regression assessment.
+Objective: Ensure the revised full-image watermark from merged #150 is delivered when saved, including optimized images; follows Building Memo.
+Scope: Add deterministic versioned delivery URL for six bundled products, campaign photos and legacy aliases in storefront/admin presentation only. Keep product database paths canonical, preserve logos and unique durable upload URLs. Test cache-key handling and actual download.
+Evidence prompting fix: Direct local download matched new shaded asset, but old Next optimizer URL returned cached first-version image. Use a distinct source query key rather than depending on purge timing.
+Non-goals: no schema, production changes, cache purge on live, or deployment.
+Dependency: #150 merged into dev fc6236d; no release yet.
+Status: In progress.

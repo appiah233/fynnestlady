@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import {
   ArrowUpDown,
@@ -502,7 +503,7 @@ export function CatalogBrowser({
       >
         <div className="relative aspect-[2.25] md:absolute md:inset-0 md:aspect-auto">
           <Image
-            src="/images/hero-banner-luxury.jpg"
+            src={protectedPhotoSrc("/images/hero-banner-luxury.jpg")}
             alt="Fynnestlady Skincare radiant editorial campaign"
             fill
             priority
