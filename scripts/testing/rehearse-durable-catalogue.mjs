@@ -282,7 +282,7 @@ if (process.argv[2] === "worker") {
     const api = "/api/admin/products";
     const up = "/api/admin/upload";
     const png = await require("sharp")({
-      create: { width: 2, height: 2, channels: 3, background: "#627894" },
+      create: { width: 320, height: 320, channels: 3, background: "#627894" },
     }).png().toBuffer();
     assert.equal((await http(api, { role: "admin" })).status, 503, "no approved activation");
     await ownerQuery("insert into private.catalogue_activation(storage_origin) values ($1)", ["https://wrong-storage.invalid"]);
@@ -316,6 +316,7 @@ if (process.argv[2] === "worker") {
     assert.equal(privatePreview.status, 200);
     assert.equal(privatePreview.headers.get("cache-control"), "private, no-store");
     const imageBytes = Buffer.from(await privatePreview.arrayBuffer());
+    assert.notDeepEqual(await require("sharp")(imageBytes).removeAlpha().raw().toBuffer(), await require("sharp")(png).removeAlpha().raw().toBuffer(), "watermark must change the stored pixels");
     const invalid = await http(api, { method: "POST", role: "admin", json: buildProduct(path.slice(0, -1) + "z") });
     assert.equal(invalid.status, 400);
     const create = await http(api, { method: "POST", role: "admin", json: buildProduct(path) });

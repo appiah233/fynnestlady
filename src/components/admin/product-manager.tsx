@@ -1365,7 +1365,7 @@ export function ProductManager({
           <section aria-labelledby="listing-photo-title" className="min-w-0 space-y-5 rounded-2xl border border-[#e8e1e5] bg-[#faf8fa] p-4 sm:p-6">
             <div>
               <h3 id="listing-photo-title" className="text-lg font-semibold text-[#111111]">Product photography</h3>
-              <p className="mt-1 text-sm text-[#695b65]">Preview, upload or select the listing image.</p>
+              <p className="mt-1 text-sm text-[#695b65]">Upload or select a shop photograph. New uploads automatically include the fynnestlady.com watermark.</p>
             </div>
 
             <div className="flex flex-col gap-4 items-start 2xl:flex-row 2xl:items-center">
@@ -1416,7 +1416,7 @@ export function ProductManager({
                     : "Drag & drop an image here, or browse"}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#666666]">
-                  JPEG, PNG, or WebP
+                  JPEG, PNG, or WebP (at least 96 × 96 pixels)
                 </p>
                 <button
                   type="button"
@@ -1477,7 +1477,7 @@ export function ProductManager({
 
             <div className="ui-field">
               <label htmlFor="prod-image-path" className="ui-field__label">
-                Image URL / Path
+                Protected image path
               </label>
               <input
                 id="prod-image-path"

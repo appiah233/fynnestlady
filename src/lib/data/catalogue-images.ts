@@ -11,3 +11,8 @@ export function catalogueImageId(url: string): string | null {
   const id = url.slice(IMAGE_PREFIX.length);
   return CATALOGUE_UUID.test(id) ? id.toLowerCase() : null;
 }
+
+/** Only our pre-watermarked built-in product paths are publishable without an upload. */
+export function isBundledProductPhoto(value: string): boolean {
+  return /^\/images\/products\/product-[1-6]\.jpeg$/.test(value);
+}

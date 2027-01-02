@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import sharp from "sharp";
+import { watermarkPhoto } from "@/lib/data/photography-watermark";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin.server";
 import { catalogueSameOrigin, catalogueUnavailable, catalogueWriteMode } from "@/lib/data/catalogue-write-guard.server";
@@ -170,19 +170,18 @@ export async function POST(request: Request) {
     );
   }
 
+  // Both durable and isolated local modes persist only the branded raster.
+  let sanitized: Buffer;
+  try {
+    sanitized = await watermarkPhoto(buffer, detectedExt === "jpg" ? "jpeg" : detectedExt);
+  } catch {
+    return NextResponse.json({ error: "Use a valid single-frame image at least 96 × 96 pixels, within the upload limits." }, { status: 400 });
+  }
+  if (sanitized.length > MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ error: "The processed image exceeds 4 MB." }, { status: 413 });
+  }
+
   if (mode === "durable") {
-    let sanitized: Buffer;
-    try {
-      sanitized = await sharp(buffer, { limitInputPixels: 16_000_000, failOn: "warning" })
-        .rotate().resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true })
-        .toFormat(detectedExt === "jpg" ? "jpeg" : detectedExt)
-        .toBuffer();
-    } catch {
-      return NextResponse.json({ error: "The image cannot be decoded or is too large." }, { status: 400 });
-    }
-    if (sanitized.length > MAX_UPLOAD_BYTES) {
-      return NextResponse.json({ error: "The processed image exceeds 4 MB." }, { status: 413 });
-    }
     try {
       const url = await saveCatalogueImage(session, file.type.toLowerCase(), sanitized);
       return NextResponse.json({ url, filename: url.split("/").at(-1) }, {
@@ -205,7 +204,7 @@ export async function POST(request: Request) {
 
   try {
     await mkdir(uploadsDir, { recursive: true });
-    await writeFile(destination, buffer);
+    await writeFile(destination, sanitized);
   } catch {
     return NextResponse.json(
       { error: "Unable to save uploaded image on this filesystem." },
