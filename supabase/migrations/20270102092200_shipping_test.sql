@@ -168,7 +168,8 @@ begin
   insert into private.shipping_shipments(order_id,provider_id,provider_name,carrier,tracking_reference)
     select p_order,p.id,p.name,p.carrier,p_reference
     from private.shipping_providers p where p.id=p_provider and p.active and
-      exists(select 1 from private.shipping_test_orders t join public.orders o on o.id=t.order_id where t.order_id=p_order and o.status::text in ('paid','processing','fulfilled'));
+      exists(select 1 from private.shipping_test_orders t join public.orders o on o.id=t.order_id where t.order_id=p_order and o.status::text in ('paid','processing','fulfilled')
+        and (p.scope='both' or (p.scope='local' and t.country='GH') or (p.scope='international' and t.country<>'GH')));
   if not found then raise exception 'Shipment unavailable' using errcode='P0001'; end if;
   insert into private.shipping_events(order_id,status,actor_subject) values(p_order,'booked',p_actor);
   insert into private.shipping_audit(actor_subject,action,target) values(p_actor,'shipment_assigned',p_order::text);
@@ -185,7 +186,8 @@ begin
   if not found then raise exception 'Shipment unavailable' using errcode='P0001'; end if;
   select e.status into previous from private.shipping_events e where e.order_id=p_order
     order by e.id desc limit 1;
-  select t.country into country_code from private.shipping_test_orders t where t.order_id=p_order;
+  select t.country into country_code from private.shipping_test_orders t join public.orders o on o.id=t.order_id where t.order_id=p_order and o.status::text in ('paid','processing','fulfilled');
+  if country_code is null then raise exception 'Order not eligible for shipment update' using errcode='P0001'; end if;
   if previous is null or not (
     (previous='booked' and p_status in ('collected','exception')) or
     (previous='collected' and p_status in ('in_transit','exception')) or
