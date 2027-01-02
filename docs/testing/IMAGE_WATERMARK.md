@@ -2,14 +2,14 @@
 
 Issue #147, consistent with the [Building Memo](../governance/BUILDING_MEMO.md).
 
-The literal **fynnestlady.com** wordmark is composited into raster pixels before
+The literal **fynnestlady.com** wordmark is repeated in a light, staggered diagonal pattern across the entire photograph and composited into raster pixels before
 storage, not drawn in HTML. Existing product photographs, legacy public URLs,
 campaign and hero/footer photographs, and duplicate product source filenames
 are stamped. Brand logos and the generic placeholder are not photographs.
 New JPEG, PNG and WebP uploads are decoded, bounded to 16 megapixels / 4 MiB,
 oriented, resized to fit 2048px, stripped of metadata and re-encoded. Images
 smaller than 96px on either output dimension and animated files are rejected.
-The wordmark uses precomputed vector glyph outlines so no server font is needed.
+The 22%-opacity wordmark uses precomputed vector glyph outlines so no server font is needed.
 
 ## Deployment safety and verification
 
@@ -48,7 +48,7 @@ The wordmark uses precomputed vector glyph outlines so no server font is needed.
 ## Evidence
 
 `npm run lint`, `npm run typecheck`, `npm test`. Dedicated tests verify JPEG,
-PNG and WebP raster contrast and EXIF removal, malformed/mismatched/tiny file
+PNG and WebP raster contrast in every quadrant, light coverage, and EXIF removal, malformed/mismatched/tiny file
 rejection and exact bundled path allowlist. The disposable database suite checks
 legacy media and external path publication rejection, normal stamped photo
 publication, anonymous denial, and exact-admin private preview. Local embedded

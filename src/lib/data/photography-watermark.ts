@@ -10,13 +10,19 @@ export const WATERMARK_TEXT = "fynnestlady.com";
 export type PhotoFormat = "jpeg" | "png" | "webp";
 
 function overlay(width: number, height: number): Buffer {
-  // The wordmark sits inside the photograph so ordinary edge crops do not
-  // remove it. A translucent dark outline keeps it readable on pale packaging.
-  const glyphWidth = Math.min(width * 0.54, height * 3.2);
-  const scale = glyphWidth / WATERMARK_GLYPH_WIDTH;
-  const left = (width - glyphWidth) / 2;
-  const baseline = height * 0.72;
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><g opacity="0.72" transform="translate(${left} ${baseline}) scale(${scale} -${scale})" fill="#fff" stroke="#201621" stroke-width="105" stroke-linejoin="round" paint-order="stroke fill">${WATERMARK_GLYPHS}</g></svg>`);
+  // A staggered diagonal tile covers the whole photo, so ordinary cropping
+  // still retains attribution. Keep each mark light enough for product detail.
+  const shortSide = Math.min(width, height);
+  const wordWidth = shortSide * 0.34;
+  const scale = wordWidth / WATERMARK_GLYPH_WIDTH;
+  const stepX = shortSide * 0.5;
+  const stepY = shortSide * 0.23;
+  const tileHeight = stepY * 2;
+  const offsetY = stepY * 0.45;
+  const row = (x: number, y: number) =>
+    `<g transform="translate(${x} ${y}) scale(${scale} -${scale})">${WATERMARK_GLYPHS}</g>`;
+  // Repeat the second row at both edges so the half-step stagger wraps.
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><pattern id="brand" width="${stepX}" height="${tileHeight}" patternUnits="userSpaceOnUse" patternTransform="rotate(-23)"><g opacity="0.22" fill="#fff" stroke="#241d24" stroke-width="85" stroke-linejoin="round" paint-order="stroke fill">${row(stepX * 0.08, offsetY)}${row(stepX * 0.58, offsetY + stepY)}${row(-stepX * 0.42, offsetY + stepY)}</g></pattern></defs><rect width="${width}" height="${height}" fill="url(#brand)"/></svg>`);
 }
 
 /** Re-encode actual pixels, rather than returning a browser overlay.

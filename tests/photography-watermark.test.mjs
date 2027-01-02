@@ -18,13 +18,19 @@ for (const format of ['jpeg', 'png', 'webp']) {
     const after = await sharp(output).removeAlpha().raw().toBuffer();
     assert.equal(before.length, after.length);
     assert.notDeepEqual(before, after);
-    // Verify significant actual contrast inside the expected stamp region.
+    // Require altered pixels in every quadrant, so the repeated stamp
+    // is not a single central overlay, and guard against changing the whole photo.
     let changed = 0;
-    for (let y = 260; y < 315; y++) for (let x = 75; x < 345; x++) {
-      const i = (y * 420 + x) * 3;
-      if (Math.abs(before[i] - after[i]) > 35) changed++;
+    for (const top of [0, 210]) for (const left of [0, 210]) {
+      let quadrant = 0;
+      for (let y = top; y < top + 210; y++) for (let x = left; x < left + 210; x++) {
+        const i = (y * 420 + x) * 3;
+        if (Math.abs(before[i] - after[i]) > 12) quadrant++;
+      }
+      assert.ok(quadrant > 250, 'watermark remains present throughout saved raster');
+      changed += quadrant;
     }
-    assert.ok(changed > 250, 'watermark is visible in raster pixels');
+    assert.ok(changed < 420 * 420 * 0.20, 'light patterned marks leave most source pixels alone');
   });
 }
 test('reject malformed/mismatched and too-small image bytes', async () => {
