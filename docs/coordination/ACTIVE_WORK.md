@@ -325,3 +325,17 @@ Files expected: supabase/migrations/20270102091455_catalogue_image_download_info
 Dependencies: #136 reviewed main deployed; user explicitly approved scoped policy operation; full protected review required to mirror actual approved production migration in Git.
 Conflicts checked: Issue #137 is bounded to catalogue Storage SELECT policies; preceding #135/#136 merged. No direct permanent branch push.
 Status: Production owner-approved policy applied; verified actual private test upload, persisted bytes and authenticated 32×32 preview; anonymous download/info blocked and listing empty. No production listing image was changed. Isolated SQL assertions and protected repository migration review pending.
+
+## 2027-01-02T09:36:00Z Codex — SHIPPING-141
+
+Task ID: SHIPPING-141 / issue #141
+Branch: feature/141-delivery-and-tracking (from dev)
+Role: Shipping implementation; architecture/product/database/security/design viewpoints, not independent review.
+Objective: Administrator-controlled local/international carriers and delivery prices; seller/customer test shipment tracking and milestone notification rehearsal.
+Business outcome: Make delivery configurable without trusting browser prices, consistent with Building Memo.
+Scope: Private test-gated shipping schema, scoped API, delivery management and tracking pages, synthetic tests, documentation.
+Non-goals: Live payments, production deployment, real carrier or email API, credentials, actual fulfilment, catalogue/image PR #138.
+Files expected: src/lib/shipping/**, src/app/admin/shipping/**, src/app/api/admin/shipping/**, src/app/api/shipping/**, src/app/tracking/**, src/components/admin/shipping-admin-panel.tsx, src/components/shipping/**, src/app/admin/page.tsx, supabase/migrations/20270102092200_shipping_test.sql, supabase/tests/shipping_test_assertions.sql, tests/shipping-contract.test.mjs, tests/database.test.mjs, docs/testing/SHIPPING_TEST_REHEARSAL.md, coordination ledgers.
+Dependencies: Checkout test implementation uses exact shipping quote and immutable order snapshot; registers synthetic orders with verified recipient/country. Separate role credentials and disposable DB are future rehearsal prerequisites. 
+Conflicts checked: Coordinated scope and shared database test/coordination updates with checkout issue #139; unrelated catalogue PR #138 left untouched.
+Status: Implementation recorded; local standalone contract assertions 4/4 passing. Independent review, pipeline, full browser screenshots, and disposable SQL gate pending. This entry was appended after source commits to avoid parallel coordination conflicts; do not interpret it as prior independent approval.
