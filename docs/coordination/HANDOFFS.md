@@ -242,3 +242,6 @@ Next owner/action: Bot opens dev PR, all CI and independent review must pass. Af
 
 ## 2027-01-02 — Issue #147 — Image watermark handoff
 Prepared on dev-derived security/147-image-watermark. Existing public photos and root duplicates are raster-stamped, new uploads are stamped before saving, and the additive schema gate refuses unmarked published media. Full release checklist: docs/testing/IMAGE_WATERMARK.md. Local unit, lint, type and embedded PostgreSQL checks passed. Independent CI, owner review of migration sequencing, and explicit Vercel resumption remain required; no production changes.
+
+## 2027-01-02 — Issue #149 — Refined watermark
+Subtle 22% diagonal staggered pattern replaces the first single wordmark, including bundled photos and new uploads. All raster derivatives were regenerated from original pre-#148 bytes, not double-stamped. Existing schema and storage policy remain unchanged. Target dev for protected review; maintain Vercel pause.

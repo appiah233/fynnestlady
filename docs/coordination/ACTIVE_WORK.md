@@ -356,3 +356,15 @@ Dependencies: Current dev; production read-only audit found six active bundled p
 Conflicts checked: Shipping/payment changes are distinct; no dependency or workflow changes.
 Status: Implementation underway; independent testing and owner review remain required.
 Evidence: 78 unit tests passed (one opt-in native database test skipped); lint and typecheck passed. Embedded PostgreSQL replayed all 11 migrations and all four assertion scripts. Verified the marked product image visually and tested JPEG/PNG/WebP pixel contrast. CI and hosted verification are still pending; no deployment or production migration.
+
+## 2027-01-02 — Issue #149 — Full-image watermark refinement
+Branch: security/149-tiled-watermark
+Role: Implementation; visual/security assessment and independent review pending.
+Objective: Replace the single mark with lighter repeated diagonal attribution across the complete photographic surface as requested by the owner, consistent with the Building Memo.
+Business outcome: More discreet brand treatment with attribution retained in ordinary image crops and saved copies.
+Scope: Existing raster derivatives regenerated from pre-watermark photos, reusable server-side compositor and raster tests. Preserve prior schema and media authorization.
+Non-goals: New database migration, additional dependencies, deployment, branding redesign, payment or branch protection changes.
+Design assessment: Smaller evenly spaced staggered diagonal marks, low opacity, contrasting outline on light or dark backgrounds.
+Dependencies: PR #148 merged into dev d828553; use original pre-#148 source bytes to avoid double watermarking. No previous watermark version has been released.
+Status: In progress.
+Evidence: Regenerated 22 raster paths from the unmarked pre-#148 commit, not the first stamped copies; inspected a product visually. 78 unit tests passed (one native database opt-in skipped), including quadrant-level pixel coverage and low-opacity area assertions. Lint passed. No production changes.
