@@ -1,7 +1,7 @@
 export const GHANA_REGIONS = ["Ahafo","Ashanti","Bono","Bono East","Central","Eastern","Greater Accra","North East","Northern","Oti","Savannah","Upper East","Upper West","Volta","Western","Western North"] as const;
 export const SHIPMENT_STATUSES = ["booked","collected","in_transit","arrived_destination","out_for_delivery","delivered","exception"] as const;
 export const SHIPPING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const TRACKING_REFERENCE = /^[A-Za-z0-9-]{1,100}$/;
+export const TRACKING_REFERENCE = /^TEST-[A-Za-z0-9-]{1,95}$/;
 export type ShippingOption = {providerId:string;providerName:string;country:string;region:string;feeMinor:number;currency:"GHS"};
 export type Tracking = {orderId:string;providerName:string;carrier:"dhl"|"fedex"|"custom";trackingReference:string;source:"manual_test";events:{status:typeof SHIPMENT_STATUSES[number];recordedAt:string}[]};
 export type Provider = {id:string;name:string;scope:"local"|"international"|"both";capability:"manual"|"carrier_live_pending";carrier:"dhl"|"fedex"|"custom";active:boolean};
