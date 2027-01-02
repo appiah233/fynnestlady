@@ -115,12 +115,12 @@ end
 $$;
 
 select set_config('test.storage.operation','object.get_authenticated_info',true);
-do $
+do $$
 begin
   if exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'pending object info was unexpectedly readable'; end if;
 end
-$;
+$$;
 
 set local role fynnest_catalogue_writer;
 update private.catalogue_images set state='ready' where id='26a9ac88-46a3-46c6-83d9-02d2a8116367';
@@ -130,29 +130,29 @@ begin
   if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'verified admin unexpectedly unable to read object info'; end if;
 end
-$;
+$$;
 select set_config('test.storage.operation','object.get_authenticated',true);
-do $
+do $$
 begin
   if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'verified admin unexpectedly unable to download'; end if;
 end
-$;
+$$;
 select set_config('test.storage.operation','object.get_authenticated_info',true);
 select set_config('request.jwt.claims','{"sub":"user_fixture_catalogue_admin","iss":"https://wrong-issuer.invalid"}',true);
-do $
+do $$
 begin
   if exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'wrong issuer unexpectedly read private object info'; end if;
 end
-$;
+$$;
 select set_config('request.jwt.claims','{"sub":"user_fixture_catalogue_shopper","iss":"https://clerk-test.invalid"}',true);
-do $
+do $$
 begin
   if exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'shopper unexpectedly read private object info'; end if;
 end
-$;
+$$;
 
 set local role anon;
 select set_config('request.jwt.claims','{}',true);
@@ -172,21 +172,21 @@ begin
   if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'listed media info unexpectedly private'; end if;
 end
-$;
+$$;
 select set_config('test.storage.operation','object.get_authenticated',true);
-do $
+do $$
 begin
   if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'listed media download unexpectedly private'; end if;
 end
-$;
+$$;
 select set_config('test.storage.operation','object.sign',true);
-do $
+do $$
 begin
   if exists (select 1 from storage.objects where bucket_id='catalogue-images')
   then raise exception 'anonymous signed URL unexpectedly permitted'; end if;
 end
-$;
+$$;
 select set_config('test.storage.operation','object.list',true);
 do $$
 begin
