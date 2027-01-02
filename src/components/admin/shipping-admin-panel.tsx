@@ -74,7 +74,7 @@ export function ShippingAdminPanel(){
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={e=>submit(e,"assign")}>
           <label>Paid test order<select className={input} name="order" required><option value="">Select order</option>{data.orders.filter(o=>!o.shipment).map(o=><option key={o.orderId} value={o.orderId}>{o.orderId} · {o.country}</option>)}</select></label>
           <label>Delivery provider<select className={input} name="provider" required><option value="">Select provider</option>{data.providers.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-          <label>Test tracking reference<input className={input} name="reference" required pattern="[A-Za-z0-9-]{1,100}"/></label>
+          <label>Test tracking reference (starts with TEST-)<input className={input} name="reference" required pattern="TEST-[A-Za-z0-9-]{1,95}" placeholder="TEST-1234"/></label>
           <button className={button+" self-end"} disabled={busy}>Assign shipment</button>
         </form>
         <label className="mt-5 block">View test shipment<select className={input} value={orderId} onChange={e=>loadTracking(e.target.value)}><option value="">Select shipment</option>{data.orders.filter(o=>o.shipment).map(o=><option key={o.orderId} value={o.orderId}>{o.orderId}</option>)}</select></label>
