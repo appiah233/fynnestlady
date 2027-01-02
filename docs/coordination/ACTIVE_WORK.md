@@ -311,3 +311,17 @@ Files expected: src/lib/data/catalogue-durable.server.ts, scripts/testing/rehear
 Dependencies: Exact managed Supabase CA and least-privilege login, required bot checks, protected release from reviewed main.
 Conflicts checked: Issue #134 is dedicated to this repair. Superseded PR #133 is closed unmerged; PR #135 is the sole replacement. Current dev/main history differs and protected release review remains required.
 Status: This entry records the investigation and implementation checkpoint retrospectively. Actual TLS 1.3, wrong-host rejection and a restricted read-only connection verified; all six active products preserved. Latest bot inspection flagged missing PR headings, not a code failure. Hosted signed-in edit/upload and protected promotion remain pending.
+
+## 2027-01-02T09:15:00Z Dexta — catalogue private preview recovery
+
+Task ID: Issue #137
+Branch: fix/137-catalogue-media-info
+Role: Database policy and release coordination
+Objective: Restore actual image previews following protected durable catalogue activation.
+Business outcome: Admins can upload and preview images without publishing unapproved files; aligns with the Building Memo.
+Scope: Two catalogue-only SELECT policies add exactly `object.get_authenticated_info` alongside existing `object.get_authenticated` under the same publication/exact-admin predicate. Database assertion coverage and documentation.
+Non-goals: Public bucket, broad access, object listing, signed URLs, overwrite, deletion, new identities, product edits, checkout or release protection changes.
+Files expected: supabase/migrations/20270102091455_catalogue_image_download_info_operation.sql, supabase/tests/durable_catalogue_assertions.sql, docs/testing/DURABLE_CATALOGUE.md, coordination entry.
+Dependencies: #136 reviewed main deployed; user explicitly approved scoped policy operation; full protected review required to mirror actual approved production migration in Git.
+Conflicts checked: Issue #137 is bounded to catalogue Storage SELECT policies; preceding #135/#136 merged. No direct permanent branch push.
+Status: Production owner-approved policy applied; verified actual private test upload, persisted bytes and authenticated 32×32 preview; anonymous download/info blocked and listing empty. No production listing image was changed. Isolated SQL assertions and protected repository migration review pending.
