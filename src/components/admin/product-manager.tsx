@@ -12,7 +12,7 @@ import {
   type SetStateAction,
 } from "react";
 import Image from "next/image";
-import { CATALOGUE_IMAGE_LIMIT } from "@/lib/data/catalogue-images";
+import { CATALOGUE_IMAGE_LIMIT, protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -883,7 +883,7 @@ export function ProductManager({
                         <div className="flex items-center gap-3">
                           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[8px] border border-[#eeeeee] bg-[#f5f5f5]">
                             <Image
-                              src={product.image}
+                              src={protectedPhotoSrc(product.image)}
                               alt={product.name}
                               width={56}
                               height={56}
@@ -1024,7 +1024,7 @@ export function ProductManager({
                   <div className="flex gap-3">
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[8px] border border-[#eeeeee] bg-[#f5f5f5]">
                       <Image
-                        src={product.image}
+                        src={protectedPhotoSrc(product.image)}
                         alt={product.name}
                         width={64}
                         height={64}
@@ -1372,7 +1372,7 @@ export function ProductManager({
               {/* Live Preview */}
               <div className="relative aspect-square w-full max-w-48 shrink-0 overflow-hidden rounded-xl border border-[#dddddd] bg-white 2xl:w-36">
                 <Image
-                  src={formState.image || "/images/products/product-1.jpeg"}
+                  src={protectedPhotoSrc(formState.image || "/images/products/product-1.jpeg")}
                   alt="Selected product preview"
                   width={192}
                   height={192}
@@ -1462,7 +1462,7 @@ export function ProductManager({
                       }`}
                     >
                       <Image
-                        src={img.src}
+                        src={protectedPhotoSrc(img.src)}
                         alt={img.label}
                         width={72}
                         height={72}

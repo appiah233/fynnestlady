@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -162,7 +163,7 @@ function CartItem({
           className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[10px] border border-[#eeeeee] bg-[#f3f4f6]"
         >
           <Image
-            src={item.product.image}
+            src={protectedPhotoSrc(item.product.image)}
             alt={item.product.name}
             fill
             className="object-cover object-center"

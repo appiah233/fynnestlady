@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
@@ -9,7 +10,7 @@ export function Footer() {
       {/* Top Hero Footer Band with High-Resolution Botanical Texture */}
       <div className="relative overflow-hidden border-b border-white/10 py-16 text-center sm:py-20">
         <Image
-          src="/images/footer-banner-luxury.jpg"
+          src={protectedPhotoSrc("/images/footer-banner-luxury.jpg")}
           alt=""
           fill
           quality={90}

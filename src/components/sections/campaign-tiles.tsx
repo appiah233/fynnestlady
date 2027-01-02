@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 
 export function CampaignTiles() {
@@ -13,7 +14,7 @@ export function CampaignTiles() {
           </Link>
         </div>
         <Image
-          src="/images/products/product-6.jpeg"
+          src={protectedPhotoSrc("/images/products/product-6.jpeg")}
           alt="Fynnestlady Fruity Pebbles exfoliating scrub"
           width={540}
           height={540}
@@ -23,7 +24,7 @@ export function CampaignTiles() {
       </article>
       <article className="home-campaign home-campaign--portrait">
         <Image
-          src="/images/campaign-face.png"
+          src={protectedPhotoSrc("/images/campaign-face.png")}
           alt="Woman smiling with a hand resting near her cheek"
           fill
           sizes="(max-width: 767px) 100vw, 45vw"

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { watermarkPhoto, WATERMARK_TEXT } from '../src/lib/data/photography-watermark.ts';
-import { isBundledProductPhoto } from '../src/lib/data/catalogue-images.ts';
+import { isBundledProductPhoto, protectedPhotoSrc } from '../src/lib/data/catalogue-images.ts';
 
 for (const format of ['jpeg', 'png', 'webp']) {
   test(`watermark is burned into ${format} pixels and metadata is stripped`, async () => {
@@ -44,5 +44,15 @@ test('public photo source allowlist excludes raw third-party paths and traversal
   assert.ok(isBundledProductPhoto('/images/products/product-6.jpeg'));
   for (const value of ['https://third-party.invalid/photo.jpeg','/images/products/uploads/raw.jpeg','/images/products/product-1.jpeg?raw=1','/images/products/../product-1.jpeg']) {
     assert.equal(isBundledProductPhoto(value), false);
+  }
+});
+
+test('versioned delivery uses fresh optimizer cache without changing stored product paths', () => {
+  for (const path of ['/images/products/product-1.jpeg','/images/campaign-hero.png','/images/footer-banner-luxury.jpg','/Product 3.jpeg']) {
+    assert.equal(protectedPhotoSrc(path), path + '?wm=tile-1');
+    assert.equal(protectedPhotoSrc(protectedPhotoSrc(path)), path + '?wm=tile-1');
+  }
+  for (const path of ['/brand/fynnestlady-logo.jpeg','/media/catalogue/26a9ac88-46a3-46c6-83d9-02d2a8116367','https://example.invalid/raw.jpeg']) {
+    assert.equal(protectedPhotoSrc(path), path);
   }
 });
