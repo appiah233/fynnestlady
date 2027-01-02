@@ -49,10 +49,25 @@ test('public photo source allowlist excludes raw third-party paths and traversal
 
 test('versioned delivery uses fresh optimizer cache without changing stored product paths', () => {
   for (const path of ['/images/products/product-1.jpeg','/images/campaign-hero.png','/images/footer-banner-luxury.jpg','/Product 3.jpeg']) {
-    assert.equal(protectedPhotoSrc(path), path + '?wm=tile-1');
-    assert.equal(protectedPhotoSrc(protectedPhotoSrc(path)), path + '?wm=tile-1');
+    assert.equal(protectedPhotoSrc(path), path + '?wm=tile-2');
+    assert.equal(protectedPhotoSrc(protectedPhotoSrc(path)), path + '?wm=tile-2');
   }
   for (const path of ['/brand/fynnestlady-logo.jpeg','/media/catalogue/26a9ac88-46a3-46c6-83d9-02d2a8116367','https://example.invalid/raw.jpeg']) {
     assert.equal(protectedPhotoSrc(path), path);
+  }
+});
+
+test('strong translucent watermark is legible on dark and bright backgrounds', async () => {
+  for (const level of [20, 235]) {
+    const original = await sharp({create: {width: 420, height: 420, channels: 3,
+      background: {r: level, g: level, b: level}}}).png().toBuffer();
+    const pixels = await sharp(await watermarkPhoto(original, 'png')).removeAlpha().raw().toBuffer();
+    for (const top of [0, 210]) for (const left of [0, 210]) {
+      let contrastingPixels = 0;
+      for (let y = top; y < top + 210; y++) for (let x = left; x < left + 210; x++) {
+        if (Math.abs(pixels[(y * 420 + x) * 3] - level) >= 35) contrastingPixels++;
+      }
+      assert.ok(contrastingPixels > 800, 'visible fill or outline in each quadrant');
+    }
   }
 });

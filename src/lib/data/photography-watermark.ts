@@ -13,7 +13,7 @@ function overlay(width: number, height: number): Buffer {
   // A staggered diagonal tile covers the whole photo, so ordinary cropping
   // still retains attribution. Keep each mark light enough for product detail.
   const shortSide = Math.min(width, height);
-  const wordWidth = shortSide * 0.34;
+  const wordWidth = shortSide * 0.38;
   const scale = wordWidth / WATERMARK_GLYPH_WIDTH;
   const stepX = shortSide * 0.5;
   const stepY = shortSide * 0.23;
@@ -22,7 +22,7 @@ function overlay(width: number, height: number): Buffer {
   const row = (x: number, y: number) =>
     `<g transform="translate(${x} ${y}) scale(${scale} -${scale})">${WATERMARK_GLYPHS}</g>`;
   // Repeat the second row at both edges so the half-step stagger wraps.
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><pattern id="brand" width="${stepX}" height="${tileHeight}" patternUnits="userSpaceOnUse" patternTransform="rotate(-23)"><g opacity="0.22" fill="#fff" stroke="#241d24" stroke-width="85" stroke-linejoin="round" paint-order="stroke fill">${row(stepX * 0.08, offsetY)}${row(stepX * 0.58, offsetY + stepY)}${row(-stepX * 0.42, offsetY + stepY)}</g></pattern></defs><rect width="${width}" height="${height}" fill="url(#brand)"/></svg>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><pattern id="brand" width="${stepX}" height="${tileHeight}" patternUnits="userSpaceOnUse" patternTransform="rotate(-23)"><g opacity="0.43" fill="#fff" stroke="#241d24" stroke-width="120" stroke-linejoin="round" paint-order="stroke fill">${row(stepX * 0.08, offsetY)}${row(stepX * 0.58, offsetY + stepY)}${row(-stepX * 0.42, offsetY + stepY)}</g></pattern></defs><rect width="${width}" height="${height}" fill="url(#brand)"/></svg>`);
 }
 
 /** Re-encode actual pixels, rather than returning a browser overlay.

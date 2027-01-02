@@ -9,7 +9,7 @@ are stamped. Brand logos and the generic placeholder are not photographs.
 New JPEG, PNG and WebP uploads are decoded, bounded to 16 megapixels / 4 MiB,
 oriented, resized to fit 2048px, stripped of metadata and re-encoded. Images
 smaller than 96px on either output dimension and animated files are rejected.
-The 22%-opacity wordmark uses precomputed vector glyph outlines so no server font is needed.
+The 43%-opacity wordmark with larger lettering and a stronger contrasting outline uses precomputed vector glyph outlines so no server font is needed.
 
 ## Deployment safety and verification
 

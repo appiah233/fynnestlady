@@ -248,3 +248,6 @@ Subtle 22% diagonal staggered pattern replaces the first single wordmark, includ
 
 ## 2027-01-02 — Issue #151 — Watermark cache refinement
 Previous live/cache URLs can retain older bytes. Use versioned source URLs when presenting bundled photos in the shop, admin, cart, and banners. Canonical product storage and authorization stay unchanged. Validate the actual optimized GET and use protected dev review only; Vercel is paused.
+
+## 2027-01-02 — Issue #153 — Watermark contrast
+Increased staggered wordmark to 43% opacity and 38% of short-side width, with stronger dark outline. Regenerated all 22 existing photo paths from the pre-watermark originals and changed the optimizer key to tile-2. Added contrasting-pixel regression in each quadrant on dark and bright backgrounds. No schema changes; protected dev review only; Vercel remains paused.
