@@ -165,6 +165,8 @@ if (process.argv[2] === "worker") {
   const data = join(fixture, "data");
   const crt = join(fixture, "test-cert.pem");
   const key = join(fixture, "test-key.pem");
+  const wrongCrt = join(fixture, "wrong-cert.pem");
+  const wrongKey = join(fixture, "wrong-key.pem");
   const tempPort = async () => {
     const listener = createServer();
     await new Promise((ready) => listener.listen(0, "127.0.0.1", ready));
@@ -213,6 +215,7 @@ if (process.argv[2] === "worker") {
         ADMIN_USER_IDS: "user_fixture_catalogue_admin", ADMIN_EMAILS: "",
         FYNNEST_DURABLE_CATALOGUE: "true",
         CATALOGUE_DATABASE_URL: `postgres://fixture_catalogue_writer:writer-fixture-only@localhost:${pgPort}/postgres`,
+        CATALOGUE_DATABASE_CA_PEM: readFileSync(crt, "utf8"),
         FYNNESTLADY_STORE_PATH: join(fixture, "fixture-store.json"),
         ...extra,
       },
@@ -261,6 +264,8 @@ if (process.argv[2] === "worker") {
     run("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes",
       "-keyout", key, "-out", crt, "-days", "1", "-subj", "/CN=localhost",
       "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1"]);
+    run("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes",
+      "-keyout", wrongKey, "-out", wrongCrt, "-days", "1", "-subj", "/CN=wrong-fixture-ca"]);
     writeFileSync(join(data, "postgresql.auto.conf"),
       `listen_addresses='localhost'\nport=${pgPort}\nunix_socket_directories=''\nssl=on\nssl_cert_file='${crt}'\nssl_key_file='${key}'\n`);
     await startDb();
@@ -364,6 +369,12 @@ if (process.argv[2] === "worker") {
     assert.equal((await direct(fixtureKey)).status, 404);
     assert.equal((await ownerQuery(`select status from public.products where slug='${slug}'`)).rows[0].status, "archived");
 
+    await stopApp();
+    await startApp({ CATALOGUE_DATABASE_CA_PEM: readFileSync(wrongCrt, "utf8") });
+    assert.equal((await http(api, { role: "admin" })).status, 503, "incorrect explicit CA must fail closed even with global fixture CA");
+    await stopApp();
+    await startApp({ CATALOGUE_DATABASE_CA_PEM: "invalid certificate" });
+    assert.equal((await http(api, { role: "admin" })).status, 503, "malformed CA must fail closed");
     await stopApp();
     await startApp({ CATALOGUE_DATABASE_URL: "" });
     assert.equal((await http(api, { role: "admin" })).status, 503, "no fixture writes during durable outage");
