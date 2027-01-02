@@ -339,3 +339,17 @@ Files expected: src/lib/shipping/**, src/app/admin/shipping/**, src/app/api/admi
 Dependencies: Checkout test implementation uses exact shipping quote and immutable order snapshot; registers synthetic orders with verified recipient/country. Separate role credentials and disposable DB are future rehearsal prerequisites.
 Conflicts checked: Coordinated scope and shared database test/coordination updates with checkout issue #139; unrelated catalogue PR #138 left untouched.
 Status: Implementation recorded; local standalone contract assertions 4/4 passing. Independent review, pipeline, full browser screenshots, and disposable SQL gate pending. This entry was appended after source commits to avoid parallel coordination conflicts; do not interpret it as prior independent approval.
+
+## 2027-01-02T09:36:00Z — Issue #143 protected branch sync
+
+Task ID: #143
+Branch: fix/143-main-dev-sync
+Role: Release coordination
+Objective: Preserve reviewed dev content and incorporate main ancestry before release PR #140.
+Business outcome: Restore a reviewable release with every protection intact.
+Scope: Ancestry merge of exact main 7610df7 into exact dev 06f2f23; append-only coordination.
+Non-goals: Direct protected branch push, payment activation, deployment or weakened compliance.
+Files expected: docs/coordination/ACTIVE_WORK.md only.
+Dependencies: Compare confirms main tree has zero file changes since common base 333f27e; protected dev review and CI.
+Conflicts checked: Main has no content delta from the common ancestor; four dev catalogue mirror files remain unchanged.
+Status: Prepared for protected review; no production changes.
