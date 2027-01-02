@@ -112,9 +112,7 @@ export default async function AdminPage() {
     readShopInsights(),
   ]);
 
-  return (
-    <>
-    {shippingEnabled() && session.mode === "clerk" && <div className="container-page pt-5"><Link href="/admin/shipping" className="inline-flex min-h-11 items-center rounded-full bg-[#7c184a] px-6 text-sm font-semibold text-white">Delivery and tracking (test)</Link></div>}
+  const dashboard = (
     <AdminDashboard
       initialProducts={products}
       initialMessages={messages}
@@ -123,6 +121,12 @@ export default async function AdminPage() {
       sessionMode={session.mode}
       adminEmail={session.email ?? null}
     />
+  );
+  if (!shippingEnabled() || session.mode !== "clerk") return dashboard;
+  return (
+    <>
+      <div className="container-page pt-5"><Link href="/admin/shipping" className="inline-flex min-h-11 items-center rounded-full bg-[#7c184a] px-6 text-sm font-semibold text-white">Delivery and tracking (test)</Link></div>
+      {dashboard}
     </>
   );
 }
