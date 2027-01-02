@@ -25,7 +25,9 @@ create table private.shipping_rates (
 );
 create table private.shipping_test_orders (
   order_id uuid primary key references public.orders(id),
-  recipient_email text not null check(length(recipient_email) between 3 and 254 and recipient_email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+
+  recipient_email text not null check(length(recipient_email) between 3 and 254 and recipient_email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'),
+  country text not null check(country ~ '^[A-Z]{2}$')
+);
 create table private.shipping_shipments (
   order_id uuid primary key references private.shipping_test_orders(order_id),
   provider_id uuid not null references private.shipping_providers(id),
