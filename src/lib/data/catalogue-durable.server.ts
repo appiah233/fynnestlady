@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { randomUUID, X509Certificate } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
 import type { AdminSession } from "@/lib/auth/admin.server";
 import {
@@ -32,13 +32,19 @@ function database() {
       !url.hostname || !url.username || !url.password || url.pathname.length < 2) {
     throw new CatalogueUnavailable();
   }
+  // Supabase publishes a private database CA that is not in Node’s default trust store.
+  // Scope it to this pool only; keep certificate and hostname verification enabled.
+  const ca = process.env.CATALOGUE_DATABASE_CA_PEM?.trim();
+  if (ca) {
+    try { new X509Certificate(ca); } catch { throw new CatalogueUnavailable(); }
+  }
   pool = new Pool({
     host: url.hostname,
     port: url.port ? Number(url.port) : 5432,
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.slice(1)),
-    ssl: { rejectUnauthorized: true },
+    ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
     max: 2,
     connectionTimeoutMillis: 4_000,
     idleTimeoutMillis: 10_000,

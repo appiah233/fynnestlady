@@ -297,3 +297,17 @@ Dependencies: Dev b0ccfdd (PR #129), current independent checks, GitHub App, pro
 Conflicts checked: Open dependency PRs unrelated; latest dev tree exactly equals the tested catalogue editor tree. New release controller must itself pass independent dev and main review. Current main workflow can be manually dispatched from reviewed dev if old default-branch event wiring cannot trigger it; never submit a merge with missing gate or approval.
 Rollback: A protected revert of the workflow/controller patch; if a defect is suspected, stop promotion and report.
 Status: Implementation and regression testing underway.
+
+## 2027-01-02T08:19:00Z Dexta — catalogue TLS recovery
+
+Task ID: Issue #134 / PR #135
+Branch: fix/134-catalogue-supabase-ca
+Role: Implementation and release coordination
+Objective: Restore durable catalogue connectivity while retaining full TLS hostname and certificate verification.
+Business outcome: Existing shop admins can manage products and images without weakening access controls, consistent with the [Building Memo](../governance/BUILDING_MEMO.md).
+Scope: Catalogue-only database CA option, fixture regression coverage, configuration and runbook, three dev-only audit patches.
+Non-goals: Changes to product content, checkout, payment, RLS, branch protection or unrelated shop features.
+Files expected: src/lib/data/catalogue-durable.server.ts, scripts/testing/rehearse-durable-catalogue.mjs, .env.example, docs/testing/DURABLE_CATALOGUE.md, package-lock.json and coordination records.
+Dependencies: Exact managed Supabase CA and least-privilege login, required bot checks, protected release from reviewed main.
+Conflicts checked: Issue #134 is dedicated to this repair. Superseded PR #133 is closed unmerged; PR #135 is the sole replacement. Current dev/main history differs and protected release review remains required.
+Status: This entry records the investigation and implementation checkpoint retrospectively. Actual TLS 1.3, wrong-host rejection and a restricted read-only connection verified; all six active products preserved. Latest bot inspection flagged missing PR headings, not a code failure. Hosted signed-in edit/upload and protected promotion remain pending.
