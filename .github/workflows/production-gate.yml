@@ -27,6 +27,20 @@ jobs:
     if: ${{ vars.FYNNESTLADY_PRODUCTION_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fynnestlady_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: fynnestlady_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fynnestlady_test -d fynnestlady_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out trusted controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -140,11 +154,20 @@ jobs:
         if: ${{ hashFiles('candidate/package.json') != '' }}
         working-directory: candidate
         run: npx --no-install playwright install --with-deps chromium
+      - name: Ensure PostgreSQL client
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql --version
       - name: Validate release evidence, migrations, preview and rollback
         env:
           BOT_PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           BOT_TARGET_DIR: ${{ github.workspace }}/candidate
           BOT_EVIDENCE_PATH: ${{ github.workspace }}/evidence/bot-evidence.json
+          DATABASE_TEST_URL: postgresql://fynnestlady_test:local_ci_only@127.0.0.1:5432/fynnestlady_test
+          FYNNESTLADY_DATABASE_TEST_DISPOSABLE: '1'
         run: node scripts/bot.mjs production-gate
       - name: Publish successful gate receipt for exact release
         env:
