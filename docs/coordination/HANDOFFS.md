@@ -239,3 +239,15 @@ Evidence: Local npm run lint, npm run typecheck, npm test (73 passed, 1 opt-in s
 Risks/limits: This is a control-plane change, not a production deployment or hosted acceptance; it does not prove the full hosted sequence. The first new protected release may require a reviewed dev-ref dispatch of the existing merge workflow if the previously deployed controller lacks the read-only workflow metadata token or review trigger. Do not manually merge or disable any required check. Checkout, migrations, secrets, live data and branch protection have not been changed.
 Rollback: Revert the scoped workflow/controller commit through the same protected process; disable production promotion if necessary while investigating. No schema or data rollback.
 Next owner/action: Bot opens dev PR, all CI and independent review must pass. After dev merge verify release preparation and exact-head production gate; owner reviews dev-to-main PR before the dedicated bot merges. Verify Vercel's resulting production deployment.
+
+## 2027-01-02T09:36:00Z Codex — SHIPPING-141 handoff
+
+Task ID: SHIPPING-141 / issue #141
+Branch: feature/141-delivery-and-tracking
+Completed: private provider/rate tables, exact test shipping quote/options, scoped Clerk-authenticated admin and customer APIs and pages, paid synthetic order tracking with append-only event transitions, deduplicated private notification outbox with mock sink, SQL/contract regression tests. Enabled nowhere by migration.
+Evidence: Isolated Node 24.24.0 TypeScript stdin execution of shipping contract assertions: 4 passed, 0 failures. Database gate invocation added for shipping SQL fixture and rollback; full checkout, browser, SQL and CI execution pending.
+Risk: Carrier account/API credential setup, event-id mapping/verification, privacy/compliance, real delivery-rate selection, production notification sender and actual delivery require separate owner-approved review. Test tracking links are hardcoded HTTPS and synthetic TEST- references only; no actual carrier or email network call.
+Blockers: Independent DatabaseAgent/SecurityAgent/DesignAgent/TestingAgent reviews and hosted fixture checks not yet recorded. No local PostgreSQL binary in the selected shell; relied on CI for SQL gate. No screenshot generated in this shell. 
+Decisions required: Verified delivery rates, real carrier account selection and coverage, carrier notification delivery terms/consent/retention. Production activation separately gated.
+Next owner: Independent reviewers, then dedicated Engineering Bot if all current-head gates and code-owner review allow; checkout owner integrates issue #139 after shipping is present.
+Next action: Review SQL/function least privilege and API IDOR/CSRF, test mobile/desktop screens, verify fixture with no production data, then compare dev and main. No merge or deployment by implementer.
