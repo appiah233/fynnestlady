@@ -23,7 +23,7 @@ export function isBundledProductPhoto(value: string): boolean {
 export function protectedPhotoSrc(path: string): string {
   const campaign = /^\/images\/(?:campaign-(?:face|hero)\.png|(?:hero|footer)-banner-luxury\.jpg)$/;
   if (isBundledProductPhoto(path) || campaign.test(path) || /^\/Product [1-6]\.jpeg$/.test(path)) {
-    return path + "?wm=tile-1";
+    return path + "?wm=tile-2";
   }
   return path;
 }

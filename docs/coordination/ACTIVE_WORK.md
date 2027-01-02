@@ -378,3 +378,9 @@ Evidence prompting fix: Direct local download matched new shaded asset, but old 
 Non-goals: no schema, production changes, cache purge on live, or deployment.
 Dependency: #150 merged into dev fc6236d; no release yet.
 Status: In progress.
+
+## 2027-01-02 — Issue #153 — Improve watermark legibility
+Owner feedback: the light 22% watermark is too faint. Per the Building Memo, preserve product detail and actual raster attribution.
+Scope: Increase opacity to 43%, enlarge the repeating text and strengthen the dark outline; regenerate all 22 existing derivatives from trusted original bytes and change the bundled cache key to tile-2. No schema, dependencies, live deployment or unrelated UI changes.
+Security and design: permanent raster marking, stronger contrast on light and dark backgrounds, bounded coverage; no changes to upload access control or RLS. No DRM guarantee.
+Verification: Test real downloads and light/dark synthetic images alongside the standard gates. Rollback: revert only this scoped revision through protected review; retain embedded watermark and RLS. Vercel stays paused.
