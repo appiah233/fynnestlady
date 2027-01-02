@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import { Check, ChevronRight, Droplets } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
@@ -93,7 +94,7 @@ export function ProductCard({ product }: { product: Product }) {
       >
         {imageSrc ? (
           <Image
-            src={imageSrc}
+            src={protectedPhotoSrc(imageSrc)}
             alt={product.name}
             fill
             sizes="(max-width: 639px) 50vw, (max-width: 1023px) 50vw, 33vw"

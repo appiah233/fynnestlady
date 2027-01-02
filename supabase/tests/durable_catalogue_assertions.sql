@@ -64,9 +64,9 @@ reset role;
 create policy legacy_fixture_broad_selection on storage.objects for select to anon, authenticated using (true);
 create policy legacy_fixture_broad_upload on storage.objects for insert to authenticated with check (true);
 insert into private.catalogue_media_admins values ('https://clerk-test.invalid','user_fixture_catalogue_admin');
-insert into private.catalogue_images (id,object_key,creator_subject,content_type,byte_count)
+insert into private.catalogue_images (id,object_key,creator_subject,content_type,byte_count,watermark_version)
 values ('26a9ac88-46a3-46c6-83d9-02d2a8116367','products/26a9ac88-46a3-46c6-83d9-02d2a8116367',
-        'user_fixture_catalogue_admin','image/png',128);
+        'user_fixture_catalogue_admin','image/png',128,1);
 set local role fynnest_catalogue_writer;
 do $$
 begin
@@ -114,13 +114,43 @@ begin
 end
 $$;
 
+select set_config('test.storage.operation','object.get_authenticated_info',true);
+do $$
+begin
+  if exists (select 1 from storage.objects where bucket_id='catalogue-images')
+  then raise exception 'pending object info was unexpectedly readable'; end if;
+end
+$$;
+
 set local role fynnest_catalogue_writer;
 update private.catalogue_images set state='ready' where id='26a9ac88-46a3-46c6-83d9-02d2a8116367';
 set local role authenticated;
 do $$
 begin
   if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
-  then raise exception 'verified admin unexpectedly unable to preview'; end if;
+  then raise exception 'verified admin unexpectedly unable to read object info'; end if;
+end
+$$;
+select set_config('test.storage.operation','object.get_authenticated',true);
+do $$
+begin
+  if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
+  then raise exception 'verified admin unexpectedly unable to download'; end if;
+end
+$$;
+select set_config('test.storage.operation','object.get_authenticated_info',true);
+select set_config('request.jwt.claims','{"sub":"user_fixture_catalogue_admin","iss":"https://wrong-issuer.invalid"}',true);
+do $$
+begin
+  if exists (select 1 from storage.objects where bucket_id='catalogue-images')
+  then raise exception 'wrong issuer unexpectedly read private object info'; end if;
+end
+$$;
+select set_config('request.jwt.claims','{"sub":"user_fixture_catalogue_shopper","iss":"https://clerk-test.invalid"}',true);
+do $$
+begin
+  if exists (select 1 from storage.objects where bucket_id='catalogue-images')
+  then raise exception 'shopper unexpectedly read private object info'; end if;
 end
 $$;
 
@@ -129,18 +159,58 @@ select set_config('request.jwt.claims','{}',true);
 do $$
 begin
   if exists (select 1 from storage.objects where bucket_id='catalogue-images')
-  then raise exception 'ready but unattached bytes unexpectedly public'; end if;
+  then raise exception 'ready but unattached object info unexpectedly public'; end if;
 end
 $$;
 
 reset role;
+-- Old assets must stay in the private scope even when ready. The trigger
+-- independently stops a stale application attaching one to an active product.
+insert into private.catalogue_images (id,object_key,creator_subject,content_type,byte_count,state)
+values ('26a9ac88-46a3-46c6-83d9-02d2a8116368','products/26a9ac88-46a3-46c6-83d9-02d2a8116368',
+        'user_fixture_catalogue_admin','image/png',128,'ready');
+insert into storage.objects(bucket_id,name,owner_id,metadata)
+values ('catalogue-images','products/26a9ac88-46a3-46c6-83d9-02d2a8116368','user_fixture_catalogue_admin',
+        '{"size":128,"mimetype":"image/png"}');
+do $$
+begin
+  begin
+    insert into public.products(slug,name,status,image_url) values
+      ('catalogue-old-photo','Legacy fixture','active','/media/catalogue/26a9ac88-46a3-46c6-83d9-02d2a8116368');
+    raise exception 'legacy object unexpectedly publishable';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.products(slug,name,status,image_url) values
+      ('catalogue-external-photo','External fixture','active','https://example.invalid/raw.jpeg');
+    raise exception 'external object unexpectedly publishable';
+  exception when check_violation then null;
+  end;
+end
+$$;
 insert into public.products(slug,name,status,image_url) values
 ('catalogue-media-public-assertion','Public fixture','active','/media/catalogue/26a9ac88-46a3-46c6-83d9-02d2a8116367');
 set local role anon;
 do $$
 begin
   if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
-  then raise exception 'listed media unexpectedly private'; end if;
+  then raise exception 'listed media info unexpectedly private'; end if;
+end
+$$;
+select set_config('test.storage.operation','object.get_authenticated',true);
+do $$
+begin
+  if not exists (select 1 from storage.objects where bucket_id='catalogue-images')
+  then raise exception 'listed media download unexpectedly private'; end if;
+  if exists (select 1 from storage.objects where name='products/26a9ac88-46a3-46c6-83d9-02d2a8116368')
+  then raise exception 'unmarked object unexpectedly public'; end if;
+end
+$$;
+select set_config('test.storage.operation','object.sign',true);
+do $$
+begin
+  if exists (select 1 from storage.objects where bucket_id='catalogue-images')
+  then raise exception 'anonymous signed URL unexpectedly permitted'; end if;
 end
 $$;
 select set_config('test.storage.operation','object.list',true);

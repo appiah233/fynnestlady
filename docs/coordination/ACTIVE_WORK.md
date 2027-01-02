@@ -311,3 +311,76 @@ Files expected: src/lib/data/catalogue-durable.server.ts, scripts/testing/rehear
 Dependencies: Exact managed Supabase CA and least-privilege login, required bot checks, protected release from reviewed main.
 Conflicts checked: Issue #134 is dedicated to this repair. Superseded PR #133 is closed unmerged; PR #135 is the sole replacement. Current dev/main history differs and protected release review remains required.
 Status: This entry records the investigation and implementation checkpoint retrospectively. Actual TLS 1.3, wrong-host rejection and a restricted read-only connection verified; all six active products preserved. Latest bot inspection flagged missing PR headings, not a code failure. Hosted signed-in edit/upload and protected promotion remain pending.
+
+## 2027-01-02T09:15:00Z Dexta — catalogue private preview recovery
+
+Task ID: Issue #137
+Branch: fix/137-catalogue-media-info
+Role: Database policy and release coordination
+Objective: Restore actual image previews following protected durable catalogue activation.
+Business outcome: Admins can upload and preview images without publishing unapproved files; aligns with the Building Memo.
+Scope: Two catalogue-only SELECT policies add exactly `object.get_authenticated_info` alongside existing `object.get_authenticated` under the same publication/exact-admin predicate. Database assertion coverage and documentation.
+Non-goals: Public bucket, broad access, object listing, signed URLs, overwrite, deletion, new identities, product edits, checkout or release protection changes.
+Files expected: supabase/migrations/20270102091455_catalogue_image_download_info_operation.sql, supabase/tests/durable_catalogue_assertions.sql, docs/testing/DURABLE_CATALOGUE.md, coordination entry.
+Dependencies: #136 reviewed main deployed; user explicitly approved scoped policy operation; full protected review required to mirror actual approved production migration in Git.
+Conflicts checked: Issue #137 is bounded to catalogue Storage SELECT policies; preceding #135/#136 merged. No direct permanent branch push.
+Status: Production owner-approved policy applied; verified actual private test upload, persisted bytes and authenticated 32×32 preview; anonymous download/info blocked and listing empty. No production listing image was changed. Isolated SQL assertions and protected repository migration review pending.
+
+
+## 2027-01-02T09:36:00Z — Issue #143 protected branch sync
+
+Task ID: #143
+Branch: fix/143-main-dev-sync
+Role: Release coordination
+Objective: Preserve reviewed dev content and incorporate main ancestry before release PR #140.
+Business outcome: Restore a reviewable release with every protection intact.
+Scope: Ancestry merge of exact main 7610df7 into exact dev 06f2f23; append-only coordination.
+Non-goals: Direct protected branch push, payment activation, deployment or weakened compliance.
+Files expected: docs/coordination/ACTIVE_WORK.md only.
+Dependencies: Compare confirms main tree has zero file changes since common base 333f27e; protected dev review and CI.
+Conflicts checked: Main has no content delta from the common ancestor; four dev catalogue mirror files remain unchanged.
+Status: Prepared for protected review; no production changes.
+
+## 2027-01-02 — Issue #147 — Pixel-embedded media watermark
+
+Branch: security/147-image-watermark
+Role: Implementation; security, database and design assessment; independent review pending.
+Objective: Apply the owner's literal fynnestlady.com attribution to downloaded storefront photography, following the Building Memo.
+Business outcome: Images remain visibly branded even outside the website.
+Scope: Bundled photos (including legacy public aliases), sanitized uploads, protected catalogue publication, tests and operational documentation.
+Non-goals: DRM, logo redesign, product copy, payment, production deployment, branch protections, external image fetching.
+Design assessment: Restrained high-contrast translucent watermark inside the photo, not a CSS overlay or obstruction of key product details.
+Security assessment: New upload bytes are decoded, dimension-bounded, metadata-stripped and stamped before storage; previously unmarked files cannot become public. No raw new upload is stored. Direct object reads retain existing RLS boundaries.
+Database assessment: Additive version column, default untrusted, narrow insert grant, no data deletion; migration refuses existing active legacy media before restricting reads.
+Dependencies: Current dev; production read-only audit found six active bundled paths and one unattached test media record. Vercel remains paused; coordinate schema rollout before deployment.
+Conflicts checked: Shipping/payment changes are distinct; no dependency or workflow changes.
+Status: Implementation underway; independent testing and owner review remain required.
+Evidence: 78 unit tests passed (one opt-in native database test skipped); lint and typecheck passed. Embedded PostgreSQL replayed all 11 migrations and all four assertion scripts. Verified the marked product image visually and tested JPEG/PNG/WebP pixel contrast. CI and hosted verification are still pending; no deployment or production migration.
+
+## 2027-01-02 — Issue #149 — Full-image watermark refinement
+Branch: security/149-tiled-watermark
+Role: Implementation; visual/security assessment and independent review pending.
+Objective: Replace the single mark with lighter repeated diagonal attribution across the complete photographic surface as requested by the owner, consistent with the Building Memo.
+Business outcome: More discreet brand treatment with attribution retained in ordinary image crops and saved copies.
+Scope: Existing raster derivatives regenerated from pre-watermark photos, reusable server-side compositor and raster tests. Preserve prior schema and media authorization.
+Non-goals: New database migration, additional dependencies, deployment, branding redesign, payment or branch protection changes.
+Design assessment: Smaller evenly spaced staggered diagonal marks, low opacity, contrasting outline on light or dark backgrounds.
+Dependencies: PR #148 merged into dev d828553; use original pre-#148 source bytes to avoid double watermarking. No previous watermark version has been released.
+Status: In progress.
+Evidence: Regenerated 22 raster paths from the unmarked pre-#148 commit, not the first stamped copies; inspected a product visually. 78 unit tests passed (one native database opt-in skipped), including quadrant-level pixel coverage and low-opacity area assertions. Lint passed. No production changes.
+
+## 2027-01-02 — Issue #151 — Watermark delivery cache
+Branch: fix/151-watermark-cache
+Role: implementation; design/security and regression assessment.
+Objective: Ensure the revised full-image watermark from merged #150 is delivered when saved, including optimized images; follows Building Memo.
+Scope: Add deterministic versioned delivery URL for six bundled products, campaign photos and legacy aliases in storefront/admin presentation only. Keep product database paths canonical, preserve logos and unique durable upload URLs. Test cache-key handling and actual download.
+Evidence prompting fix: Direct local download matched new shaded asset, but old Next optimizer URL returned cached first-version image. Use a distinct source query key rather than depending on purge timing.
+Non-goals: no schema, production changes, cache purge on live, or deployment.
+Dependency: #150 merged into dev fc6236d; no release yet.
+Status: In progress.
+
+## 2027-01-02 — Issue #153 — Improve watermark legibility
+Owner feedback: the light 22% watermark is too faint. Per the Building Memo, preserve product detail and actual raster attribution.
+Scope: Increase opacity to 43%, enlarge the repeating text and strengthen the dark outline; regenerate all 22 existing derivatives from trusted original bytes and change the bundled cache key to tile-2. No schema, dependencies, live deployment or unrelated UI changes.
+Security and design: permanent raster marking, stronger contrast on light and dark backgrounds, bounded coverage; no changes to upload access control or RLS. No DRM guarantee.
+Verification: Test real downloads and light/dark synthetic images alongside the standard gates. Rollback: revert only this scoped revision through protected review; retain embedded watermark and RLS. Vercel stays paused.

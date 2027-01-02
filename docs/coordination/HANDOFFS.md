@@ -239,3 +239,15 @@ Evidence: Local npm run lint, npm run typecheck, npm test (73 passed, 1 opt-in s
 Risks/limits: This is a control-plane change, not a production deployment or hosted acceptance; it does not prove the full hosted sequence. The first new protected release may require a reviewed dev-ref dispatch of the existing merge workflow if the previously deployed controller lacks the read-only workflow metadata token or review trigger. Do not manually merge or disable any required check. Checkout, migrations, secrets, live data and branch protection have not been changed.
 Rollback: Revert the scoped workflow/controller commit through the same protected process; disable production promotion if necessary while investigating. No schema or data rollback.
 Next owner/action: Bot opens dev PR, all CI and independent review must pass. After dev merge verify release preparation and exact-head production gate; owner reviews dev-to-main PR before the dedicated bot merges. Verify Vercel's resulting production deployment.
+
+## 2027-01-02 — Issue #147 — Image watermark handoff
+Prepared on dev-derived security/147-image-watermark. Existing public photos and root duplicates are raster-stamped, new uploads are stamped before saving, and the additive schema gate refuses unmarked published media. Full release checklist: docs/testing/IMAGE_WATERMARK.md. Local unit, lint, type and embedded PostgreSQL checks passed. Independent CI, owner review of migration sequencing, and explicit Vercel resumption remain required; no production changes.
+
+## 2027-01-02 — Issue #149 — Refined watermark
+Subtle 22% diagonal staggered pattern replaces the first single wordmark, including bundled photos and new uploads. All raster derivatives were regenerated from original pre-#148 bytes, not double-stamped. Existing schema and storage policy remain unchanged. Target dev for protected review; maintain Vercel pause.
+
+## 2027-01-02 — Issue #151 — Watermark cache refinement
+Previous live/cache URLs can retain older bytes. Use versioned source URLs when presenting bundled photos in the shop, admin, cart, and banners. Canonical product storage and authorization stay unchanged. Validate the actual optimized GET and use protected dev review only; Vercel is paused.
+
+## 2027-01-02 — Issue #153 — Watermark contrast
+Increased staggered wordmark to 43% opacity and 38% of short-side width, with stronger dark outline. Regenerated all 22 existing photo paths from the pre-watermark originals and changed the optimizer key to tile-2. Added contrasting-pixel regression in each quadrant on dark and bright backgrounds. No schema changes; protected dev review only; Vercel remains paused.

@@ -12,7 +12,7 @@ import {
   type SetStateAction,
 } from "react";
 import Image from "next/image";
-import { CATALOGUE_IMAGE_LIMIT } from "@/lib/data/catalogue-images";
+import { CATALOGUE_IMAGE_LIMIT, protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -883,7 +883,7 @@ export function ProductManager({
                         <div className="flex items-center gap-3">
                           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[8px] border border-[#eeeeee] bg-[#f5f5f5]">
                             <Image
-                              src={product.image}
+                              src={protectedPhotoSrc(product.image)}
                               alt={product.name}
                               width={56}
                               height={56}
@@ -1024,7 +1024,7 @@ export function ProductManager({
                   <div className="flex gap-3">
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[8px] border border-[#eeeeee] bg-[#f5f5f5]">
                       <Image
-                        src={product.image}
+                        src={protectedPhotoSrc(product.image)}
                         alt={product.name}
                         width={64}
                         height={64}
@@ -1365,14 +1365,14 @@ export function ProductManager({
           <section aria-labelledby="listing-photo-title" className="min-w-0 space-y-5 rounded-2xl border border-[#e8e1e5] bg-[#faf8fa] p-4 sm:p-6">
             <div>
               <h3 id="listing-photo-title" className="text-lg font-semibold text-[#111111]">Product photography</h3>
-              <p className="mt-1 text-sm text-[#695b65]">Preview, upload or select the listing image.</p>
+              <p className="mt-1 text-sm text-[#695b65]">Upload or select a shop photograph. New uploads automatically include the fynnestlady.com watermark.</p>
             </div>
 
             <div className="flex flex-col gap-4 items-start 2xl:flex-row 2xl:items-center">
               {/* Live Preview */}
               <div className="relative aspect-square w-full max-w-48 shrink-0 overflow-hidden rounded-xl border border-[#dddddd] bg-white 2xl:w-36">
                 <Image
-                  src={formState.image || "/images/products/product-1.jpeg"}
+                  src={protectedPhotoSrc(formState.image || "/images/products/product-1.jpeg")}
                   alt="Selected product preview"
                   width={192}
                   height={192}
@@ -1416,7 +1416,7 @@ export function ProductManager({
                     : "Drag & drop an image here, or browse"}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#666666]">
-                  JPEG, PNG, or WebP
+                  JPEG, PNG, or WebP (at least 96 × 96 pixels)
                 </p>
                 <button
                   type="button"
@@ -1462,7 +1462,7 @@ export function ProductManager({
                       }`}
                     >
                       <Image
-                        src={img.src}
+                        src={protectedPhotoSrc(img.src)}
                         alt={img.label}
                         width={72}
                         height={72}
@@ -1477,7 +1477,7 @@ export function ProductManager({
 
             <div className="ui-field">
               <label htmlFor="prod-image-path" className="ui-field__label">
-                Image URL / Path
+                Protected image path
               </label>
               <input
                 id="prod-image-path"

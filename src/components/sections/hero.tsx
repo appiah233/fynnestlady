@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 import Link from "next/link";
 import { ArrowRight, Droplets, MessageCircle, ShieldCheck, Truck } from "lucide-react";
 
@@ -13,7 +14,7 @@ export function HeroSection() {
           {/* Editorial campaign visual */}
           <div className="relative min-h-[20rem] sm:min-h-[26rem] lg:col-span-6 lg:min-h-[34rem]">
             <Image
-              src="/images/campaign-hero.png"
+              src={protectedPhotoSrc("/images/campaign-hero.png")}
               alt="Woman smiling with radiant, healthy-looking skin"
               fill
               priority

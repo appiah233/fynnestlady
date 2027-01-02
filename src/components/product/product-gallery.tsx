@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { protectedPhotoSrc } from "@/lib/data/catalogue-images";
 
 interface GallerySlide {
   src: string;
@@ -34,7 +35,7 @@ export function ProductGallery({
     <div className="space-y-4 lg:sticky lg:top-28 lg:col-span-5">
       <div className="relative mx-auto aspect-square w-full max-w-[560px] overflow-hidden rounded-[12px] border border-[#eeeeee] bg-[#f3f4f6]">
         <Image
-          src={current.src}
+          src={protectedPhotoSrc(current.src)}
           alt={current.alt}
           fill
           priority
@@ -90,7 +91,7 @@ export function ProductGallery({
               ].join(" ")}
             >
               <Image
-                src={slide.src}
+                src={protectedPhotoSrc(slide.src)}
                 alt={slide.alt}
                 fill
                 sizes="80px"
