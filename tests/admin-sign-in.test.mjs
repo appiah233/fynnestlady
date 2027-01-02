@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { jsx, jsxs } from "react/jsx-runtime";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 
 function fixture(relativePath, modules, env = {}) {
   const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
@@ -24,7 +24,7 @@ function fixture(relativePath, modules, env = {}) {
 }
 
 const ui = {
-  "react/jsx-runtime": { jsx, jsxs },
+  "react/jsx-runtime": { Fragment, jsx, jsxs },
   "next/link": { default: "test-link" },
   "@/components/ui/logo": { Logo: "test-logo" },
   "lucide-react": { ArrowLeft: "test-icon", Lock: "test-icon", ShieldAlert: "test-icon" },
@@ -88,12 +88,15 @@ test("admin page loads shop management data only after successful authorization"
   let session = { authorized: false, reason: "unauthenticated" };
   let durable = false;
   let durableUnavailable = false;
+  let shipping = false;
+  let shippingChecks = 0;
   const reads = [];
   const reader = (key) => async () => { reads.push(key); return []; };
   const { default: page } = fixture("../src/app/admin/page.tsx", {
     ...ui,
     "@/components/admin/admin-dashboard": { AdminDashboard: "test-dashboard" },
     "@/lib/auth/admin.server": { getAdminSession: () => session },
+    "@/lib/shipping/shipping.server": { shippingEnabled: () => { shippingChecks++; return shipping; } },
     "@/lib/data/store.server": { listManagedProducts: reader("products"), listDiscounts: reader("discounts") },
     "@/lib/data/customer-inbox.server": { listInboxMessages: reader("messages") },
     "@/lib/data/shop-insights.server": { readShopInsights: () => { reads.push("insights"); return { traffic: { state: "off" }, sales: { state: "off" } }; } },
@@ -109,6 +112,7 @@ test("admin page loads shop management data only after successful authorization"
   session = { authorized: false, reason: "forbidden" };
   assert.equal(find(await page(), (node) => node.type === "test-dashboard"), undefined);
   assert.equal(reads.length, 0);
+  assert.equal(shippingChecks, 0);
   session = { authorized: true, mode: "clerk", userId: "verified-admin" };
   const dashboard = await page();
   assert.equal(dashboard.type, "test-dashboard");
@@ -121,6 +125,10 @@ test("admin page loads shop management data only after successful authorization"
   assert.deepEqual(reads.sort(), ["discounts", "durable products", "insights", "messages"]);
   durableUnavailable = true;
   assert.equal((await page()).props.initialProducts, null);
+  shipping = true;
+  assert.ok(find(await page(), (node) => node.props.href === "/admin/shipping"));
+  session = { authorized: true, mode: "local-dev", userId: "local-admin" };
+  assert.equal(find(await page(), (node) => node.props.href === "/admin/shipping"), undefined);
 });
 
 test("navigation returns a private boolean only for a Clerk-authorized admin", async () => {
